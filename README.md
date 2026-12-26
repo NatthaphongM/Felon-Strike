@@ -6,9 +6,26 @@
 
 **A 3D browser combat game where every model, texture and sound is made by the game's own code.**
 
-[Battles](#-battle-modes) · [Hangar](#-hangar) · [Garage](#-garage) · [Play](#-how-to-play) · [Controls](#-controls) · [Credits](#-credits)
+[Preview](#-preview) · [Battles](#-battle-modes) · [Hangar](#-hangar) · [Garage](#-garage) · [Play](#-how-to-play) · [Controls](#-controls) · [Credits](#-credits)
 
 </div>
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
+## 🎬 Preview
+
+<p align="center"><img src="assets/preview.gif" width="85%" alt="Su-57 in flight"></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="assets/air.jpg" alt="✈️ Air combat"><br><b>✈️ Air combat</b><br>Jet dogfights over the ocean</td>
+<td width="50%" align="center"><img src="assets/tank.jpg" alt="🛡️ Tank battle"><br><b>🛡️ Tank battle</b><br>Platoon against platoon</td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="assets/ship.jpg" alt="🚢 Naval battle"><br><b>🚢 Naval battle</b><br>Battleship salvos and torpedoes</td>
+<td width="50%" align="center"><img src="assets/trench.jpg" alt="🪖 Trench warfare"><br><b>🪖 Trench warfare</b><br>Hold the line</td>
+</tr>
+</table>
 
 <p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
