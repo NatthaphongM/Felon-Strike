@@ -1,38 +1,70 @@
 <div align="center">
 
-# ✈️ FELON STRIKE 💥
+<img src="assets/banner.svg" width="100%" alt="Felon Strike: air, land, sea and trenches">
 
-**Air. Land. Sea. Trenches. All in one HTML file.**
+![HTML5](https://img.shields.io/badge/HTML5-one_file-D97757?style=for-the-badge&labelColor=141413) ![WebGL 2](https://img.shields.io/badge/WebGL-2-D97757?style=for-the-badge&labelColor=141413) ![Web Audio](https://img.shields.io/badge/Web-Audio-D97757?style=for-the-badge&labelColor=141413) ![Made by Valk](https://img.shields.io/badge/made_by-Valk-D97757?style=for-the-badge&labelColor=141413)
 
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![WebGL 2](https://img.shields.io/badge/WebGL_2-990000?style=for-the-badge&logo=webgl&logoColor=white)
-![Web Audio](https://img.shields.io/badge/Web_Audio-222222?style=for-the-badge)
+**A 3D browser combat game where every model, texture and sound is made by the game's own code.**
 
-*A 3D browser combat game where every model, texture and sound is made by the game's own code.*
+[Battles](#-battle-modes) · [Hangar](#-hangar) · [Garage](#-garage) · [Play](#-how-to-play) · [Controls](#-controls) · [Credits](#-credits)
 
 </div>
 
----
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
 ## 🎮 Battle modes
 
-| Mode | What you do |
+| Mode | Your mission |
 |---|---|
-| ✈️ **Air** | Dogfight AI jets in a 1 v 1 duel or in growing waves |
-| 🛡️ **Tank** | Lead a platoon of four against five enemy tanks |
+| ✈️ **Air** | Dogfight AI jets in a 1 v 1 duel, or survive waves of 1, 2, 3 and more |
+| 🛡️ **Tank** | Your platoon of four against five enemy tanks in open country |
 | 🚢 **Warship** | Your battleship and one escort against three enemy battleships |
-| 🪖 **Trench** | Hold your line, throw back charges and drain the enemy's reserves |
+| 🪖 **Trench** | Hold your line, throw back the charges and use up the enemy's reserves |
 
-## ⭐ Features
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
-- **5 jets:** Su-57 "Felon", Su-35, MiG-31, F-22 Raptor and F-35A
-- **8 WW2 tanks:** Tiger I, Tiger II, Panther, Panzer IV, T-34/76, T-34/85, IS-2 and IS-3
-- Cannon, heat-seeking and radar missiles, flares and a missile camera
-- Cobra and post-stall manoeuvres
-- Three difficulty levels: Rookie, Veteran and Ace
-- Golden hour or clear day, with cockpit and chase views
-- Touch buttons for mobile
+## 🛩 Hangar
+
+| Jet | Character | Heat / radar missiles | Count | Cannon rounds | Max G |
+|---|---|---|---|---|---|
+| **Su-57 Felon** | Stealth, thrust vectoring, all-round fighter | R-74M / R-77-1 | 2 + 4 | 450 | 9 |
+| **Su-35 Flanker-E** | Most agile, ten missiles, easy to see | R-74M / R-77-1 | 4 + 6 | 450 | 9 |
+| **MiG-31 Foxhound** | Fastest, long-range missiles, turns badly | R-60M / R-33 | 2 + 4 | 260 | 5 |
+| **F-22 Raptor** | Stealth, strongest thrust | AIM-9X / AIM-120 | 2 + 6 | 480 | 9 |
+| **F-35A Lightning II** | Small stealth jet, single engine | AIM-9X / AIM-120 | 2 + 4 | 180 | 9 |
+
+*These are in-game values for a fan-made game, not real-world specifications.*
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
+## 🚜 Garage
+
+| Tank | In game |
+|---|---|
+| Tiger I | 88 mm, heavy |
+| Tiger II | Long 88, heavy |
+| Panther | Long 75, medium |
+| Panzer IV | 75 mm, medium |
+| T-34/76 | 76 mm, fast |
+| T-34/85 | 85 mm, fast |
+| IS-2 | 122 mm, heavy |
+| IS-3 | 122 mm, pike nose |
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
+## ⚙️ Options
+
+| Setting | Choices |
+|---|---|
+| Difficulty | Rookie, Veteran, Ace |
+| Time | Golden hour, Clear day |
+| Graphics | Auto, Ultra, Performance |
+| Paint (air) | Factory grey camo, Strike orange, Pixel camo |
+| Steering (air) | Mouse aim + keys, Keys only |
+
+Also in the game: flares, a missile camera, cobra turns, cockpit and chase views, and touch buttons.
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
 ## 🚀 How to play
 
@@ -42,11 +74,14 @@
 
 > Needs **WebGL 2** with hardware acceleration turned on.
 
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
 ## 🕹️ Controls
 
-`Esc` or `P` pauses in every mode.
+`Esc` or `P` pauses in every mode. Click a section to open it.
 
-### ✈️ Air
+<details>
+<summary><b>✈️ Air</b></summary>
 
 | Key | Action |
 |---|---|
@@ -63,8 +98,10 @@
 | `B` | Airbrake |
 | `C` / `T` / `M` | Cockpit view / look at enemy / missile camera |
 
+</details>
+
 <details>
-<summary><b>🛡️ Tank controls</b></summary>
+<summary><b>🛡️ Tank</b></summary>
 
 | Key | Action |
 |---|---|
@@ -78,7 +115,7 @@
 </details>
 
 <details>
-<summary><b>🚢 Warship controls</b></summary>
+<summary><b>🚢 Warship</b></summary>
 
 | Key | Action |
 |---|---|
@@ -92,7 +129,7 @@
 </details>
 
 <details>
-<summary><b>🪖 Trench controls</b></summary>
+<summary><b>🪖 Trench</b></summary>
 
 | Key | Action |
 |---|---|
@@ -107,6 +144,8 @@
 | `C` | Toggle sights |
 
 </details>
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
 ## 👥 Credits
 
