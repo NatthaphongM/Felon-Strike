@@ -1,8 +1,8 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Felon Strike dogfight</title>
-<meta name="claude:search" content="A 3D jet dogfight game in the browser. Pick an Su-57, Su-35, MiG-31, F-22 or F-35 and fight AI opponents over ocean, city and volcanoes, in third-person or cockpit view, with afterburners, fuel, cannon, heat-seeking and radar missiles and flares. It also has WW2 tank battles with Tiger, Panther, T-34 and IS tanks, Iowa-class battleship battles, first-person trench battles with a choice of M1 Garand, M4A1, AK-47, Thompson or Kar98k, and an island air base with a runway. War game.">
+<title>Felon Strike</title>
 <style>
 /* layout: full-screen canvas, 2D HUD on top, one centred briefing panel */
 :root{color-scheme:dark;--ink:#eef6fa;--dim:#9fbccd;--panel:rgba(8,22,34,.86);--line:rgba(150,200,225,.25);--hot:#ff7a2f;--hud:#7dffb2}
@@ -28,6 +28,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--hud);outline-o
 #armory button{padding:8px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}
 #armory b{display:block;font-size:12px}#armory span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
 #armory button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}
+#lobby{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#lobby[hidden]{display:none}#lobby button{padding:9px 14px;font-size:12px}#code{width:8em;background:#0d2536;color:var(--ink);border:1px solid var(--line);font:700 15px ui-monospace,monospace;text-transform:uppercase;padding:0 8px;user-select:text;-webkit-user-select:text}
 #garage{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 0}#garage[hidden]{display:none}
 #garage button{padding:7px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}
 #garage b{display:block;font-size:13px}#garage span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
@@ -69,10 +70,12 @@ td:nth-child(odd){color:var(--ink);font-family:ui-monospace,Consolas,monospace;w
   <div id="garage" class="tankonly" role="group" aria-label="Choose your tank" hidden></div>
   <div id="armory" class="trenchonly" role="group" aria-label="Choose your gun" hidden></div>
   <p id="msg"></p>
+  <p id="net" class="air" role="status" hidden></p>
+  <div id="lobby" class="air" hidden><button type="button" id="mk" class="alt">Create game</button> <input id="code" maxlength="8" placeholder="CODE" aria-label="Game code" autocomplete="off"> <button type="button" id="jn" class="alt">Join</button> <button type="button" id="cp" class="alt" hidden>Copy invite link</button></div>
   <p id="gpu" role="status"></p>
   <div class="opts">
     <label>Difficulty <select id="skill"><option value="0">Rookie</option><option value="1" selected>Veteran</option><option value="2">Ace</option></select></label>
-    <label class="air">Fight <select id="mode"><option value="duel">1 v 1 duel</option><option value="waves">Waves (1, 2, 3 …)</option></select></label>
+    <label class="air">Fight <select id="mode"><option value="duel">1 v 1 duel</option><option value="waves">Waves (1, 2, 3 …)</option><option value="online">Multiplayer (up to 4 players)</option></select></label>
     <label>Time <select id="tod"><option value="sunset">Golden hour</option><option value="day">Clear day</option></select></label>
     <label class="air">Enemy jet <select id="foe"></select></label>
     <label class="air">Paint <select id="paint"><option value="2">Factory grey camo</option><option value="0">Strike orange</option><option value="1">Pixel camo</option></select></label>
@@ -100,6 +103,55 @@ td:nth-child(odd){color:var(--ink);font-family:ui-monospace,Consolas,monospace;w
   <h3>A note</h3><p>Aircraft names belong to their owners. This is a fan-made game and the handling figures are approximate.</p>
   <button id="rollClose" type="button">Back</button>
 </div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* Multiplayer for self-hosting: the host's browser is the hub and friends connect straight to it (WebRTC through PeerJS).
+   It offers the same calls the game's netcode already uses. */
+window.P2P=(()=>{const PREFIX="felonstrike-v1-",MAX=4,others=new Map(),conns=new Map(),subs={};
+  let peer=null,hub=null,code="",hosting=false,me="local-"+Math.random().toString(36).slice(2,8),presence={},note="",changed=()=>{};
+  const newCode=()=>Array.from({length:5},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random()*32|0]).join("");
+  const clean=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
+  const set=t=>{note=t;changed()};
+  const send=(c,m)=>{if(c&&c.open)try{c.send(m)}catch(e){}};
+  const toAll=(m,except)=>{if(hosting){for(const[id,c]of conns)if(id!==except)send(c,m)}else send(hub,m)};
+  function receive(m,from){if(!m||typeof m!=="object"||from===me)return;
+    if(m.t==="p"){if(m.v&&typeof m.v==="object")others.set(from,{v:m.v,at:Date.now()});else others.delete(from)}
+    else if(m.t==="e")(subs[m.topic]||[]).forEach(f=>f({peer:from,sameTab:false,data:m.d}))
+    else if(m.t==="bye")others.delete(from)}
+  function leave(){const p=peer;peer=hub=null;code="";hosting=false;conns.clear();others.clear();if(p)p.destroy()}
+  function open(id,ready){const p=new Peer(id,{debug:0});peer=p;
+    p.on("open",i=>{if(peer!==p)return;me=i;ready(p)});
+    p.on("disconnected",()=>{if(peer===p&&!p.destroyed)setTimeout(()=>{if(peer===p&&!p.destroyed)p.reconnect()},1500)});
+    p.on("error",e=>{if(peer!==p)return;
+      if(e.type==="peer-unavailable"){leave();set("No game found with that code. Check it, and make sure your friend's page is still open.")}
+      else if(e.type==="unavailable-id"){leave();host()}
+      else if(!conns.size&&!(hub&&hub.open)){leave();set("Couldn't connect ("+e.type+"). Check your internet and try again.")}});
+    return p}
+  function host(){leave();hosting=true;code=newCode();set("Creating game…");const p=open(PREFIX+code,()=>set(""));
+    p.on("connection",c=>{c.on("open",()=>{if(conns.size>=MAX-1){send(c,{t:"full"});setTimeout(()=>c.close(),500);return}conns.set(c.peer,c);
+        send(c,{t:"p",from:me,v:presence});for(const[id,o]of others)send(c,{t:"p",from:id,v:o.v});changed()});
+      c.on("data",m=>{if(!conns.has(c.peer)||!m||(m.t!=="p"&&m.t!=="e"))return;m.from=c.peer;receive(m,c.peer);toAll(m,c.peer)});
+      const gone=()=>{if(conns.get(c.peer)!==c)return;conns.delete(c.peer);others.delete(c.peer);toAll({t:"bye",from:c.peer});changed()};
+      c.on("close",gone);c.on("error",gone)})}
+  function join(text){const want=clean(text);if(!want){set("Type the code your friend gave you.");return}leave();code=want;set("Joining…");
+    open(undefined,p=>{const c=p.connect(PREFIX+want,{serialization:"json",reliable:true});hub=c;
+      const slow=setTimeout(()=>{if(hub===c&&!c.open){leave();set("Couldn't reach your friend. One of your networks may block direct connections.")}},15000);
+      c.on("open",()=>{clearTimeout(slow);if(hub!==c)return;set("");send(c,{t:"p",v:presence})});
+      c.on("data",m=>{if(hub!==c||!m)return;if(m.t==="full"){leave();set("That game already has 4 players.");return}receive(m,String(m.from))});
+      c.on("close",()=>{if(hub===c){leave();set("The host left, so the game ended.")}})})}
+  /* drop pilots who have gone quiet (tab hidden or connection lost) */
+  setInterval(()=>{for(const[id,o]of others)if(Date.now()-o.at>8000)others.delete(id)},2000);
+  addEventListener("beforeunload",()=>{if(peer)peer.destroy()});
+  return{host,join,leave,onChange:f=>changed=f,get code(){return code},get hosting(){return hosting},
+    connected:()=>!!(peer&&peer.open&&(hosting||(hub&&hub.open))),
+    status(){if(note)return note;if(!code)return"Create a game and send your friend the invite link, or type their code and join.";
+      const n=others.size;return(hosting?`Your game code is ${code}. `:`Joined game ${code}. `)+(n?`${n} other pilot${n>1?"s":""} flying.`:"Press Take off.")},
+    presence(o){presence=o.fs?{fs:o.fs}.fs:null;toAll({t:"p",from:me,v:presence});return Promise.resolve()},
+    emit(topic,d){toAll({t:"e",from:me,topic,d});return Promise.resolve()},
+    on(topic,f){(subs[topic]=subs[topic]||[]).push(f)},
+    peers(){return[{peer:me,sameTab:true,presence:{fs:presence}},...[...others].map(([id,o])=>({peer:id,sameTab:false,presence:{fs:o.v}}))]}}})();
+window.claude={use:async n=>n==="room"&&window.Peer?window.P2P:null};
+</script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -905,7 +957,7 @@ function boom(p,big){for(let i=0;i<(big?40:8);i++){const v=[rnd(-1,1),rnd(-1,1),
     puff(p,v,big?rnd(6,14):3,big?14:6,rnd(.4,1),[1,rnd(.35,.8),.1],true);if(i%2==0)puff(p,mul(v,.6),big?8:2,big?12:5,rnd(2,4),[.12,.12,.13],false,.8)}
   for(let i=0;i<(big?26:9);i++)puff(p,[rnd(-1,1)*70,rnd(-.6,1)*70,rnd(-1,1)*70],.5,-.2,rnd(.5,1.3),[1,.8,.35],true,1,40);
   puff(p,[0,0,0],big?22:9,60,.12,[1,.95,.8],true);sfx.boom(len(sub(p,player.pos)),big)}
-function damage(P,d,from){if(!P.alive)return;P.hp-=d;P.hitT=.15;if(P===player){S.shake=Math.min(1,S.shake+d/40);S.flash=.5;sfx.hit()}
+function damage(P,d,from){if(!P.alive)return;if(P.net){if(from===player)netHit(P,d);return}if(P===player&&NET.on&&from&&from.net)NET.lastBy=from.net.peer;P.hp-=d;P.hitT=.15;if(P===player){S.shake=Math.min(1,S.shake+d/40);S.flash=.5;sfx.hit()}
   if(P.hp<=0){P.hp=0;P.alive=false;P.spin=rnd(-4,4);boom(P.pos,true);
     if(P===player){say("YOU WERE SHOT DOWN",9);S.endT=3}
     else{S.kills++;say((from===player?"SPLASH ONE — ":"")+P.T.name+" DOWN",3);if(enemies.every(e=>!e.alive))S.endT=3.5}}}
@@ -914,7 +966,7 @@ function fireGun(P){if(P.gunCd>0||P.ammo<=0||!P.alive)return;P.gunCd=.05;P.ammo-
   const d=norm(add(f,[rnd(-1,1)*.004,rnd(-1,1)*.004,rnd(-1,1)*.004]));
   const m=add(P.pos,qrot(P.q,[1,.35,-6]));
   bullets.push({p:m,v:add(P.vel,mul(d,1000)),life:1.4,o:P});puff(add(m,mul(f,2)),[...P.vel],1.3,4,.05,[1,.8,.4],true);
-  if(P===player){sfx.gun();S.shake=Math.max(S.shake,.08)}}
+  if(P===player){P.shotAt=S.time;sfx.gun();S.shake=Math.max(S.shake,.08)}}
 /* missiles: two motor stages then coast. wpn 0 = infrared, 1 = radar */
 const MSL=[
  {boost:2.4,a1:330,sus:2.5,a2:70,kd:8.5e-5,g:45,life:14,seek:.2,lock:.9,range:5500,dmg:55},
@@ -928,6 +980,7 @@ function fireMissile(P,tg){if(!P.alive||P.am[P.wpn]<=0||P.mslCd>0||!tg||P.lock<1
   P.am[P.wpn]--;P.mslCd=1.2;
   missiles.push({p:add(P.pos,qrot(P.q,at)),v:add(P.vel,mul(qrot(P.q,[0,-1,0]),P.T.bay?9:5)),h:fwdOf(P),t:tg,o:P,age:0,S:sp,kind:P.wpn,
     mesh:P.wpn===0?0:radarMesh(P.T),size:sp===R33?1.35:1,trail:[],ign:P.T.bay?.32:.15});
+  if(NET.on&&P===player&&tg.net)netMissile(tg.net.peer,P.wpn,missiles[missiles.length-1]);
   sfx.launch(len(sub(P.pos,player.pos)));if(P===player){say(P.wpn?"FOX THREE — "+P.T.names[1]:"FOX TWO — "+P.T.names[0],1.4);if(!P.am[P.wpn]&&P.am[1-P.wpn]){P.wpn=1-P.wpn;P.lock=0}}return true}
 /* one button releases flares (beats infrared) and chaff (beats radar, best when flying across the missile) */
 function dropFlares(P){if(P.flCd>0||P.flares<=0||!P.alive)return;P.flCd=.45;const b=qrot(P.q,[0,-1,.3]);
@@ -936,7 +989,7 @@ function dropFlares(P){if(P.flCd>0||P.flares<=0||!P.alive)return;P.flCd=.45;cons
       if(m.kind===0){const aspect=dot(norm(sub(m.p,P.pos)),fwdOf(P));pr=.25+(aspect>0?.12:0)-(P.abk>.3?.14:0)+(P.in.thr<.5?.16:0)}
       else pr=Math.abs(dot(norm(P.vel),norm(sub(m.p,P.pos))))<.4?.3:.05;
       if(Math.random()<pr){m.t=fl;if(P===player)say("MISSILE DECOYED",1.2)}}}
-  if(P===player)sfx.flare()}
+  if(P===player){sfx.flare();if(NET.on)netSend({k:"f"})}}
 function updateLock(P,tg,dt,need){if(!tg||!tg.alive){P.lock=0;return}const rel=sub(tg.pos,P.pos),d=len(rel),c=dot(norm(rel),fwdOf(P)),sp=spec(P);
   const range=sp.range*(tg.T.bay?.75:1);
   if(c>.87&&d<range&&P.am[P.wpn]>0)P.lock=Math.min(1,P.lock+dt/(need*sp.lock));else P.lock=Math.max(0,P.lock-dt*2)}
@@ -957,11 +1010,11 @@ function stepMissile(m,dt){const S_=m.S;m.age+=dt;let tg=m.t;
   let dead=m.age>S_.life||(t>S_.boost&&sp<230)||hitWorld(m.p,1);
   /* proximity fuze */
   if(m.t&&t>.2){const e=m.t,miss=segDist(sub(o,sub(e.pos,mul(e.vel,dt))),sub(m.p,e.pos),[0,0,0]);
-    if(miss<14){dead=true;if(e.T)damage(e,m.o===player?S_.dmg*(miss<9?1.25:1):S_.dmg*.7*SKILL[skill].dmg,m.o);else e.life=0}}
+    if(miss<14){dead=true;if(!e.T)e.life=0;else if(!e.net)damage(e,m.o===player?S_.dmg*(miss<9?1.25:1):S_.dmg*(NET.on?.8:.7*SKILL[skill].dmg),m.o)}}
   return dead}
 function stepWeapons(dt){
   for(let i=bullets.length-1;i>=0;i--){const b=bullets[i],o=[...b.p];b.v[1]-=G*dt;b.p=add(b.p,mul(b.v,dt));b.life-=dt;let dead=b.life<=0;
-    const foes=b.o===player?enemies:[player];
+    const foes=b.ghost?[]:b.o===player?enemies:[player];
     for(const e of foes){if(!e.alive)continue;/* compare in the target's frame so fast targets cannot tunnel */
       if(segDist(sub(o,sub(e.pos,mul(e.vel,dt))),sub(b.p,e.pos),[0,0,0])<(b.o===player?10:8)){damage(e,b.o===player?6:3*SKILL[skill].dmg,b.o);
         for(let k=0;k<3;k++)puff(b.p,add(e.vel,[rnd(-20,20),rnd(-20,20),rnd(-20,20)]),1.5,3,.25,[1,.75,.3],true);if(b.o===player){S.hitMark=.12;sfx.tick()}dead=true;break}}
@@ -1041,7 +1094,7 @@ let freeMouse=false,cursor=[0,0];
 const aiming=()=>locked()||freeMouse;
 document.addEventListener("pointerlockerror",()=>freeMouse=true);
 function lockMouse(){if((!mouseMode&&battle==="air")||matchMedia("(pointer:coarse)").matches)return;try{const r=hud.requestPointerLock();if(r&&r.catch)r.catch(()=>freeMouse=true)}catch(e){freeMouse=true}}
-addEventListener("keydown",e=>{if(!S.running)return;if(e.target.tagName==="SELECT")return;
+addEventListener("keydown",e=>{if(!S.running)return;if(e.target.tagName==="SELECT"||e.target.tagName==="INPUT")return;
   if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyF","KeyV","KeyR","KeyM","KeyG","KeyC"].includes(e.code))e.preventDefault();
   if(!e.repeat)press(e.code);keys[e.code]=true});
 addEventListener("keyup",e=>keys[e.code]=false);
@@ -1084,15 +1137,78 @@ function playerInput(dt){const i=player.in,K=c=>keys[c]?1:0;
   else{i.p=i.r=i.y=0}
   if(keys.Space||mouseDown[0])fireGun(player);if(keys.KeyX)dropFlares(player)}
 
+/* ---------- online dogfights ----------
+   Everyone with the page open shares one room. Each pilot publishes where their jet is; the rest is short messages.
+   The shooter decides gun hits. The target decides missile hits, so flares and a hard turn work on your own screen.
+   Everything received is another viewer's data and is checked before use. */
+const NET={seq:0,room:null,state:"checking",on:false,planes:new Map(),hits:new Map(),sent:0,hitT:0,kills:0,deaths:0,life:0,said:false,note:"",statT:0};
+const MAXPILOTS=4;
+const num=(v,lim)=>typeof v==="number"&&isFinite(v)?clamp(v,-lim,lim):0;
+const vec=(a,n,lim)=>Array.isArray(a)&&a.length===n?a.map(v=>num(v,lim)):null;
+const tagOf=peer=>"PILOT "+String(peer).replace(/[^a-z0-9]/gi,"").slice(-3).toUpperCase();
+const round=(a,k)=>a.map(v=>Math.round(v*k)/k);
+function netSend(m){if(!NET.room)return;NET.room.emit("fs",m).catch(e=>{if(e&&e.code==="not_permitted"){NET.note="You are view-only here, so your hits can't be sent. Ask the owner to let you interact.";say("VIEW-ONLY: ASK THE OWNER FOR ACCESS",6)}})}
+const netPeers=()=>{try{return NET.room?NET.room.peers():[]}catch(e){return[]}};
+const flying=()=>netPeers().filter(p=>!p.sameTab&&p.presence&&p.presence.fs&&typeof p.presence.fs==="object");
+async function netInit(){let r=null;try{r=await window.claude?.use?.("room")}catch(e){}
+  NET.room=r||null;NET.state=r?"ready":"none";
+  if(r)r.on("fs",netMessage,()=>{NET.state="none";NET.room=null});
+  netStatus()}
+function netStatus(){const el=$("net");const show=battle==="air"&&$("mode").value==="online";el.hidden=!show;$("lobby").hidden=!show||!NET.room;$("cp").hidden=!(NET.room&&NET.room.code);if(!show)return;
+  if(NET.room){el.textContent=NET.room.status();return}
+  if(NET.state==="checking")el.textContent="Connecting to multiplayer…";
+  else if(NET.state==="none")el.textContent="Multiplayer couldn't load. Check your internet or ad blocker, then reload.";}
+function netLeave(){if(!NET.on)return;NET.on=false;NET.planes.clear();NET.hits.clear();if(NET.room)NET.room.presence({fs:null}).catch(()=>{})}
+function netStart(){NET.on=true;NET.planes.clear();NET.hits.clear();NET.kills=NET.deaths=0;NET.said=false;enemies=[];target=null;netSpawn();say("ONLINE — WAITING FOR PILOTS",4)}
+function netSpawn(){const a=rnd(0,6.283),p=[Math.sin(a)*2200,0,Math.cos(a)*2200];p[1]=Math.max(rnd(750,1200),ground(p[0],p[2])+500);
+  player=Plane(craft,p,norm([-p[0],0,-p[2]]));player.in.thr=.85;aim=fwdOf(player);aimActive=false;cam.pos=null;target=null;
+  missiles=[];bullets=[];NET.life++;NET.said=false;NET.safe=S.time+2;NET.lastBy=null;S.endT=0;S.mc=null;S.shake=0;S.flash=0}
+function netAdd(peer,d){const P=Plane(d.c,d.p,qrot(d.q,[0,0,-1]));P.q=d.q;P.vel=d.v;P.net={peer,life:d.n,at:S.time,seen:S.time,p:d.p,v:d.v,q:d.q,fire:0,k:0,x:0};P.mesh=jet(d.c,false);P.alive=d.a;P.gone=!d.a;NET.planes.set(peer,P);return P}
+function netRead(x){const c=x.c,p=vec(x.p,3,30000),v=vec(x.v,3,1500),q=vec(x.q,4,1);if(!Object.hasOwn(AIR,c)||!p||!v||!q||Math.hypot(...q)<.5)return null;
+  return{c,p,v,q:qnorm(q),h:clamp(num(x.h,100),0,100),a:x.a===true,b:clamp(num(x.b,1),0,1),g:x.g===true,n:num(x.n,1e6),k:num(x.k,999),x:num(x.x,999),s:num(x.s,1e9)}}
+/* runs before each frame's physics: publish my jet, pick up everyone else's */
+function netStep(dt){if(!NET.on)return;const P=player,now=performance.now();
+  if(now-NET.sent>48){NET.sent=now;NET.room.presence({fs:{c:craft,p:round(P.pos,10),v:round(P.vel,10),q:round(P.q,10000),h:Math.round(P.hp),a:P.alive,b:Math.round(P.abk*20)/20,g:P.alive&&S.time-(P.shotAt??-9)<.12,n:NET.life,k:NET.kills,x:NET.deaths,s:++NET.seq}}).catch(()=>{})}
+  const here=new Set();
+  for(const peer of flying()){const d=netRead(peer.presence.fs);if(!d)continue;let E=NET.planes.get(peer.peer);
+    if(!E){if(NET.planes.size>=MAXPILOTS-1)continue;E=netAdd(peer.peer,d);say(tagOf(peer.peer)+" JOINED — "+E.T.name,3)}
+    else if(E.T!==AIR[d.c]){NET.planes.delete(peer.peer);E=netAdd(peer.peer,d)}
+    here.add(peer.peer);const n=E.net;
+    if(d.s!==n.s){n.s=d.s;n.at=n.seen=S.time;n.p=d.p;n.v=d.v;n.q=d.q;n.fire=d.g;n.b=d.b;n.k=d.k;n.x=d.x;E.hp=d.h;
+      if(d.n!==n.life){n.life=d.n;E.pos=[...d.p];E.q=d.q;E.gone=!d.a;E.alive=d.a;E.ribbon=null;NET.hits.delete(peer.peer)}
+      else if(E.alive&&!d.a){E.alive=false;E.gone=true;boom(E.pos,true)}}}
+  for(const[id,E]of NET.planes)if(!here.has(id)){NET.planes.delete(id);say(tagOf(id)+" LEFT",3)}
+  enemies=[...NET.planes.values()];if(target&&!enemies.includes(target)){target=null;player.lock=0}
+  if(!P.alive&&!NET.said){NET.said=true;NET.deaths++;netSend({k:"d",by:NET.lastBy});say("SHOT DOWN — BACK IN THE AIR SOON",3)}
+  if((NET.hitT-=dt)<=0){NET.hitT=.2;for(const[to,h]of NET.hits)netSend({k:"h",to,d:h.d,n:h.n});NET.hits.clear()}}
+/* move another pilot's jet: carry on along its last known path and ease out the error */
+function netMove(E,dt){const n=E.net,stale=S.time-n.seen>3;if(stale){E.gone=true;E.alive=false;n.hidden=true;return}
+  if(n.hidden){n.hidden=false;E.alive=true;E.gone=false;E.pos=[...n.p]}
+  const age=Math.min(S.time-n.at,.6),want=add(n.p,mul(n.v,age)),k=1-Math.exp(-dt*9);
+  E.vel=n.v;E.pos=add(E.pos,mul(n.v,dt));const err=sub(want,E.pos);E.pos=len(err)>250?want:add(E.pos,mul(err,k));E.q=qslerp(E.q,n.q,1-Math.exp(-dt*12));E.abk=n.b||0;
+  if(!E.alive)return;
+  if(n.fire&&S.time-n.seen<.3&&E.gunCd<=0){E.gunCd=.05;const f=fwdOf(E),m=add(E.pos,qrot(E.q,[1,.35,-6]));bullets.push({p:m,v:add(E.vel,mul(f,1000)),life:1.4,o:E,ghost:true});puff(add(m,mul(f,2)),[...E.vel],1.3,4,.05,[1,.8,.4],true)}
+  if(E.hp<55&&Math.random()<dt*40)puff(add(E.pos,mul(fwdOf(E),-7)),[0,2,0],2,7,1.6,[.1,.1,.11],false,.7)}
+function netHit(E,d){const h=NET.hits.get(E.net.peer)||{d:0,n:E.net.life};h.d+=d;h.n=E.net.life;NET.hits.set(E.net.peer,h)}
+function netMissile(to,kind,m){netSend({k:"m",to,w:kind,p:round(m.p,10),v:round(m.v,10),h:round(m.h,1000)})}
+const mine=id=>netPeers().some(p=>p.sameTab&&p.peer===id);
+function netMessage(msg){if(!NET.on||msg.sameTab)return;const d=msg.data,E=NET.planes.get(msg.peer);if(!d||typeof d!=="object"||!E)return;
+  if(d.k==="h"){if(mine(d.to)&&d.n===NET.life&&player.alive&&S.time>NET.safe){NET.lastBy=msg.peer;damage(player,clamp(num(d.d,100),0,36),E)}}
+  else if(d.k==="m"){const p=vec(d.p,3,30000),v=vec(d.v,3,1500),h=vec(d.h,3,1),kind=d.w===1?1:0;if(!p||!v||!h||missiles.filter(m=>m.o===E).length>=8)return;
+    const me=mine(d.to),tg=me?player:NET.planes.get(d.to);if(!tg)return;E.wpn=kind;const sp=spec(E);
+    missiles.push({p,v,h:norm(h),t:tg,o:E,age:0,S:sp,kind,mesh:kind===0?0:radarMesh(E.T),size:sp===R33?1.35:1,trail:[],ign:E.T.bay?.32:.15});sfx.launch(len(sub(E.pos,player.pos)));
+    if(me)say(kind?"RADAR MISSILE! TURN ACROSS IT + X":"HEAT MISSILE! BREAK AND FLARE (X)",2.5)}
+  else if(d.k==="f"){if(S.time-(E.net.flAt??-9)>.35){E.net.flAt=S.time;E.flCd=0;E.flares=30;dropFlares(E)}}
+  else if(d.k==="d"&&mine(d.by)){NET.kills++;S.kills=NET.kills;say("SPLASH — "+tagOf(msg.peer)+" DOWN",3)}}
 /* ---------- game flow ---------- */
 function reset(){const p=[0,190,450];player=Plane(craft,p,[-.01,0,-1]);player.in.thr=.85;
   bullets=[];missiles=[];trails=[];flares=[];parts=[];S.time=0;S.kills=0;S.wave=1;S.over=false;S.endT=0;S.pad=false;S.shake=0;S.flash=0;S.mc=null;
-  aim=fwdOf(player);aimActive=false;enemies=[newEnemy(0)];target=enemies[0];cam.pos=null;say("BANDIT AHEAD — FIGHT'S ON",3)}
+  aim=fwdOf(player);aimActive=false;enemies=mode==="online"?[]:[newEnemy(0)];target=enemies[0]||null;cam.pos=null;say("BANDIT AHEAD — FIGHT'S ON",3)}
 function readOptions(){skill=+$("skill").value;mode=$("mode").value;paint=$("paint").value;foe=$("foe").value}
 function start(){readOptions();mouseMode=$("steer").value==="mouse";S.view=S.view||0;
-  sfx.init();if(!MESH)buildWorld();if(battle==="air"){buildJets();reset();cam.near=2.5}else{S.over=false;groundSetup()}S.running=true;S.hadLock=false;$("menu").classList.remove("hangar");resume();document.activeElement.blur()}
+  netLeave();sfx.init();if(!MESH)buildWorld();if(battle==="air"){buildJets();reset();cam.near=2.5;if(mode==="online"){if(NET.room){if(!NET.room.code)NET.room.host();netStart();}else{mode="duel";reset();say("MULTIPLAYER UNAVAILABLE — FLYING SOLO",5)}}}else{S.over=false;groundSetup()}S.running=true;S.hadLock=false;$("menu").classList.remove("hangar");resume();document.activeElement.blur()}
 /* showcase of the chosen jet behind the menu */
-function preview(){readOptions();S.running=false;S.paused=false;S.over=false;S.mc=null;sfx.update(false);
+function preview(){netLeave();readOptions();S.running=false;S.paused=false;S.over=false;S.mc=null;sfx.update(false);
   $("menu").classList.add("hangar");$("resume").hidden=true;$("go").textContent=battle==="air"?"Take off":"Deploy";showMode();
   if(battle!=="air"){groundSetup();$("msg").textContent=INFO[battle];return}
   cam.near=2.5;buildJets();reset();enemies=[];target=null;S.msg="";S.msgT=0;player.eng=1;player.abk=1;player.in.thr=1;player.ribbon=null;
@@ -1102,16 +1218,18 @@ let orbit=2.5;
 function showcase(dt){S.time+=dt;orbit+=dt*.22;const wide=innerWidth>900,P=player;
   const off=[Math.sin(orbit)*22,8+Math.sin(orbit*.7)*5,Math.cos(orbit)*22],p=add(P.pos,off),fwd=norm(mul(off,-1)),right=norm(cross(fwd,[0,1,0]));
   cam.pos=cam.eye=p;cam.q=qbasis(norm(sub(add(P.pos,add(mul(right,wide?-6.5:0),[0,wide?0:-8,0])),p)),[0,1,0]);cam.fov=(innerHeight>innerWidth?75:48)*Math.PI/180}
-function pause(){if(!S.running||S.paused)return;S.paused=true;$("menu").hidden=false;$("resume").hidden=S.over;$("touch").hidden=true;$("go").textContent=S.over?"Fly again":"Restart";if(!S.over)$("msg").textContent="Paused.";sfx.update(false);if(locked())document.exitPointerLock()}
+function pause(){if(!S.running||S.paused)return;S.paused=true;$("menu").hidden=false;$("resume").hidden=S.over;$("touch").hidden=true;$("go").textContent=S.over?"Fly again":"Restart";if(!S.over)$("msg").textContent=NET.on?"Menu open. The fight is still going on.":"Paused.";sfx.update(false);if(locked())document.exitPointerLock()}
 function resume(){S.paused=false;$("menu").hidden=true;$("touch").hidden=!matchMedia("(pointer:coarse)").matches;mouseMode=$("steer").value==="mouse";
   skill=+$("skill").value;paint=$("paint").value;if(gfx!==$("gfx").value){gfx=$("gfx").value;startGraphics()}setTime($("tod").value);ftSum=ftN=0;S.hadLock=false;sfx.init();lockMouse();last=performance.now()}
 $("go").onclick=start;$("resume").onclick=resume;
-function finish(){S.over=true;const won=player.alive;
+function finish(){if(NET.on){netSpawn();return}S.over=true;const won=player.alive;
   if(won&&mode==="waves"){S.over=false;S.wave++;const n=Math.min(S.wave,3);player.hp=Math.min(100,player.hp+45);player.am=[...player.T.am];player.ammo=player.T.ammo;player.flares=30;player.fuel=player.T.fuel*.7;
     enemies=[];for(let i=0;i<n;i++)enemies.push(newEnemy(i));target=enemies[0];say(`WAVE ${S.wave} — ${n} BANDIT${n>1?"S":""} · REARMED AND REFUELLED`,3);return}
   pause();$("msg").textContent=(won?"Victory. The "+AIR[foe].name+" is down":"You were shot down")+` after ${Math.round(S.time)} s. Kills: ${S.kills}.`}
 function step(dt){S.time+=dt;S.msgT-=dt;S.shake*=1-dt*4;S.flash-=dt*1.5;S.hitMark-=dt;
+  netStep(dt);
   for(const P of[player,...enemies]){P.gunCd-=dt;P.mslCd-=dt;P.flCd-=dt;P.hitT-=dt;
+    if(P.net){netMove(P,dt);continue}
     if(P.alive){if(P===player)playerInput(dt);else think(P,dt);fly(P,dt);
       if(hitWorld(P.pos,P.T.radius*.6)){damage(P,999);P.gone=true;S.cause=(P===player?'P ':'E ')+P.pos.map(Math.round)+' v'+Math.round(len(P.vel));if(P===player)say(P.pos[1]<4?"YOU HIT THE SEA":"YOU HIT TERRAIN",9);
         for(let k=0;k<25;k++)puff([P.pos[0],2,P.pos[2]],[rnd(-20,20),rnd(15,60),rnd(-20,20)],6,10,rnd(1,2),[.85,.93,1],false)}
@@ -1331,7 +1449,7 @@ function render(){if(skyFor!==ENV)bakeSky();const k=Math.min(scale,maxScale()),w
   if(!air)drawUnits(rel);
   PROG=null;litSetup(VP,SUN,1,lvp,false);
   gl.uniform1f(litP.u.craft,1);
-  const glass=[];for(const e of enemies)if(!e.gone){const p=rel(e.pos),o={hurt:e.hitT>0?.6:0};for(const[mesh,mm]of jetParts(e,p,MESH.foe))drawMesh(mesh,mm,o);
+  const glass=[];for(const e of enemies)if(!e.gone){const p=rel(e.pos),o={hurt:e.hitT>0?.6:0};for(const[mesh,mm]of jetParts(e,p,e.mesh||MESH.foe))drawMesh(mesh,mm,o);
     const cm=model(add(p,qrot(e.q,e.T.eye)),e.q);if(len(p)<260){for(const[mesh,mm]of cockpitParts(e,p))drawMesh(mesh,mm,o);glass.push(cm)}else drawMesh(MESH.canopy,cm,o)}
   for(const m of missiles)drawMesh(MESH.msl[m.mesh],model(rel(m.p),qbasis(m.h,[0,1,0]),m.size));
   if(ext){gl.uniform1f(litP.u.useShadow,lvp?1:0);const hurt=player.hitT>0?.4:0;for(const[mesh,mm]of mine)drawMesh(mesh,mm,{hurt});gl.uniform1f(litP.u.useShadow,0)}
@@ -1412,7 +1530,7 @@ function drawHUD(w,h){H.clearRect(0,0,w,h);if(!player)return;const s=Math.max(.6
   for(const e of enemies){if(!e.alive)continue;const rel=sub(e.pos,cam.eye),p=project(rel,w,h),d=len(sub(e.pos,P.pos)),isT=e===target;
     H.strokeStyle=isT&&P.lock>=1?RD:"#ff8a70";
     if(p.front&&p.x>0&&p.x<w&&p.y>0&&p.y<h){const b=clamp(9000*s/d,14*s,60*s);H.strokeRect(p.x-b,p.y-b,2*b,2*b);
-      text(`${e.T.name} ${(d/1000).toFixed(1)}km`,p.x,p.y+b+15*s,"#ffb3a3",12);H.fillStyle=RD;H.fillRect(p.x-b,p.y-b-7*s,2*b*e.hp/100,3*s);
+      text(`${e.net?tagOf(e.net.peer)+" · ":""}${e.T.name} ${(d/1000).toFixed(1)}km`,p.x,p.y+b+15*s,"#ffb3a3",12);H.fillStyle=RD;H.fillRect(p.x-b,p.y-b-7*s,2*b*e.hp/100,3*s);
       if(isT&&P.lock>0&&P.lock<1)circ(p.x,p.y,b*1.6,P.lock);if(isT&&P.lock>=1){H.save();H.translate(p.x,p.y);H.rotate(.785);H.strokeRect(-b*1.2,-b*1.2,b*2.4,b*2.4);H.restore();text("LOCK — FIRE",p.x,p.y-b*1.8,RD,14)}
     }else{const l=qrot(qinv(cam.q),rel),a=Math.atan2(l[1],l[0]),R=Math.min(w,h)*.4,x=cx+Math.cos(a)*R,y=cy-Math.sin(a)*R;
       H.save();H.translate(x,y);H.rotate(-a);H.fillStyle=RD;H.beginPath();H.moveTo(16*s,0);H.lineTo(-6*s,-9*s);H.lineTo(-6*s,9*s);H.fill();H.restore();text(`${(d/1000).toFixed(1)}km`,x,y+24*s,"#ffb3a3",12)}
@@ -1439,6 +1557,7 @@ function drawHUD(w,h){H.clearRect(0,0,w,h);if(!player)return;const s=Math.max(.6
   text(`GUN ${P.ammo}  ${P.T.names[P.wpn]} ×${P.am[P.wpn]}  ${P.T.names[1-P.wpn]} ×${P.am[1-P.wpn]}  FLR ${P.flares}`,w-16*s,by,GR,w<700?11:15,"right");
   {const fr=P.fuel/P.T.fuel,x=16*s,y=by-30*s;H.strokeStyle=GR;H.strokeRect(x,y,110*s,7*s);H.fillStyle=fr<.15?RD:P.abk>0?"#ff9a3a":GR;H.fillRect(x,y,110*s*fr,7*s);text(`FUEL ${(P.fuel/1000).toFixed(1)} t`,x,y-6*s,fr<.15?RD:GR,11,"left")}
   if(mode==="waves")text(`WAVE ${S.wave}  KILLS ${S.kills}`,16*s,26*s,GR,14,"left");
+  if(NET.on){text(`GAME ${NET.room.code||"—"}  YOU ${NET.kills} kills / ${NET.deaths} down`,16*s,26*s,GR,14,"left");let y=26*s;for(const e of enemies){y+=18*s;text(`${tagOf(e.net.peer)}  ${e.net.k} / ${e.net.x}`,16*s,y,"#ffb3a3",13,"left")}if(!enemies.length)text("WAITING FOR ANOTHER PILOT…",cx,h*.24,YE,14)}
   if(!inPit()){const ry=(touch?140:78)*s;H.fillStyle="rgba(0,14,20,.42)";H.beginPath();H.arc(w-70*s,ry,60*s,0,7);H.fill();H.strokeStyle=H.fillStyle=GR;radar(H,w-70*s,ry,55*s,5000)}}
 
 /* ---------- ground and sea battles ---------- */
@@ -2181,7 +2300,7 @@ const HELP={tank:[["W / S","drive forward / back"],["A / D","turn the hull"],["M
   trench:[["W A S D","move"],["Mouse","look"],["Left click","fire (hold on full-auto)"],["1 – 5","switch gun"],["Right click (hold)","aim down sights"],["R","reload"],["G","grenade"],["Space + move","climb out"],["Shift","sprint"],["C","toggle sights"],["Esc / P","pause"]]};
 const AIRHELP=$("keys").innerHTML;
 function showMode(){for(const b of $("modes").children)b.setAttribute("aria-pressed",b.dataset.m===battle);for(const e of document.querySelectorAll(".air"))e.hidden=battle!=="air";for(const e of document.querySelectorAll(".tankonly"))e.hidden=battle!=="tank";for(const b of $("garage").children)b.setAttribute("aria-pressed",b.dataset.id===myTank);for(const e of document.querySelectorAll(".trenchonly"))e.hidden=battle!=="trench";for(const b of $("armory").children)b.setAttribute("aria-pressed",b.dataset.id===myGun);
-  $("keys").innerHTML=battle==="air"?AIRHELP:HELP[battle].reduce((o,[k,v],i)=>o+(i%2?"":"<tr>")+`<td>${k}</td><td>${v}</td>`+(i%2?"</tr>":""),"");
+  netStatus();$("keys").innerHTML=battle==="air"?AIRHELP:HELP[battle].reduce((o,[k,v],i)=>o+(i%2?"":"<tr>")+`<td>${k}</td><td>${v}</td>`+(i%2?"</tr>":""),"");
   const T={air:["GUN","MSL"],tank:["CANNON","MG"],ship:["GUNS","TORP"],trench:["FIRE","NADE"]}[battle],B=document.querySelectorAll(".tb");
   for(const b of B){const k=b.dataset.k;b.hidden=battle!=="air"&&!["Space","KeyF","KeyC"].includes(k);if(k==="Space")b.textContent=T[0];if(k==="KeyF")b.textContent=T[1]}}
 let airTime="sunset";
@@ -2197,7 +2316,9 @@ $("credits").onclick=()=>{$("roll").hidden=false;$("rollClose").focus()};$("roll
 let last=performance.now();
 function frame(now){const dt=Math.min((now-last)/1000,.1);last=now;
   if(!S.running&&MESH){tune(dt);battle==="air"?showcase(dt):gShowcase(dt)}
-  if(S.running&&!S.paused){tune(dt);const air=battle==="air",n=Math.max(1,Math.ceil(dt*(air?120:60)-.05));for(let i=0;i<n&&!S.paused;i++)(air?step:gStep)(dt/n);
+  if((NET.statT-=dt)<=0){NET.statT=1;netStatus()}
+  /* an online fight carries on while your menu is open */
+  if(S.running&&(!S.paused||NET.on)){tune(dt);const air=battle==="air",n=Math.max(1,Math.ceil(dt*(air?120:60)-.05));for(let i=0;i<n&&(!S.paused||NET.on);i++)(air?step:gStep)(dt/n);
     if(air){updateCamera(dt);sfx.update(!S.paused)}else{gCamera(dt);gSound(!S.paused)}}
   if(MESH)render();requestAnimationFrame(frame)}
 for(const[id,a]of Object.entries(AIR)){const b=document.createElement("button");b.type="button";b.dataset.id=id;b.innerHTML=`<b>${a.name}</b><span>${a.tag}</span>`;
@@ -2206,8 +2327,13 @@ for(const nat of[1,0])for(const[id,t]of Object.entries(TANKS)){if(t.nat!==nat)co
   b.onclick=()=>{myTank=id;showMode();if(MESH)preview()};$("garage").appendChild(b)}
 for(const[id,g]of Object.entries(GUNS)){const b=document.createElement("button");b.type="button";b.dataset.id=id;b.innerHTML=`<b>${g.name}</b><span>${g.tag}</span>`;
   b.onclick=()=>{myGun=id;showMode();if(MESH&&!S.running)preview();else if(GD.hero&&GD.hero.mags)takeGun(id)};$("armory").appendChild(b)}
-$("foe").onchange=()=>{if(MESH)preview()};$("paint").onchange=()=>{paint=$("paint").value};
+$("foe").onchange=()=>{if(MESH)preview()};$("mode").onchange=netStatus;
+$("mk").onclick=()=>{NET.room.host();netStatus()};$("jn").onclick=()=>{NET.room.join($("code").value);netStatus()};
+$("cp").onclick=()=>{const link=location.origin+location.pathname+"?room="+NET.room.code;navigator.clipboard.writeText(link).then(()=>{$("cp").textContent="Link copied"},()=>prompt("Copy this link",link))};
+$("code").onkeydown=e=>{if(e.key==="Enter")$("jn").click()};
+netInit().then(()=>{if(!NET.room)return;NET.room.onChange(()=>{netStatus();if(S.running&&NET.on&&NET.room.status())say(NET.room.status().toUpperCase().slice(0,60),4)});
+  const invite=new URLSearchParams(location.search).get("room");if(invite){battle="air";$("mode").value="online";showMode();NET.room.join(invite)}netStatus()});$("paint").onchange=()=>{paint=$("paint").value};
 if(gl){buildWorld();preview();$("go").disabled=true;measureHz(()=>{$("go").disabled=false;startGraphics();last=performance.now();requestAnimationFrame(frame)})}
 </script>
 
-</body></html>
+</html>
