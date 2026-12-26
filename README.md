@@ -110,7 +110,7 @@
 
 ## 👥 Credits
 
-- **Game idea and direction:** YOUR NAME
+- **Game idea and direction:** Valk
 - **Programming, 3D models, effects and sound:** Claude, an AI by Anthropic
 
 ## 📝 Note
