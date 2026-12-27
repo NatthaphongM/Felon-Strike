@@ -29,7 +29,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--hud);outline-o
 #armory button{padding:8px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}
 #armory b{display:block;font-size:12px}#armory span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
 #armory button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}
-.pick{display:grid;gap:4px;margin:12px 0 0}.pick[hidden]{display:none}#ride{grid-template-columns:1fr 1fr}#track{grid-template-columns:repeat(3,1fr)}#fleet{grid-template-columns:repeat(5,1fr)}
+.pick{display:grid;gap:4px;margin:12px 0 0}#feel{grid-template-columns:1fr 1fr}#feel button{border-width:2px}#feel b{font-size:15px;text-transform:uppercase;letter-spacing:.06em}.pick[hidden]{display:none}#ride{grid-template-columns:1fr 1fr}#track{grid-template-columns:repeat(3,1fr)}#fleet{grid-template-columns:repeat(5,1fr)}
 .pick button{padding:8px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}.pick b{display:block;font-size:12px}.pick span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
 .pick button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}@media (max-width:520px){#fleet{grid-template-columns:repeat(3,1fr)}#modes button{font-size:11px;letter-spacing:0}}
 #garage{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 0}#garage[hidden]{display:none}
@@ -70,6 +70,7 @@ td:nth-child(odd){color:var(--ink);font-family:ui-monospace,Consolas,monospace;w
 <div id="menu"><div id="card">
   <h1>Felon <b>Strike</b></h1>
   <div id="modes" role="group" aria-label="Choose a battle"><button type="button" data-m="air">Air</button><button type="button" data-m="tank">Tank</button><button type="button" data-m="ship">Warship</button><button type="button" data-m="trench">Trench</button><button type="button" data-m="race">Race</button></div>
+  <div id="feel" class="feelonly pick" role="group" aria-label="Handling"><button type="button" data-id="arcade"><b>Arcade</b><span>Forgiving, easy to manoeuvre</span></button><button type="button" data-id="real"><b>Realistic</b><span>Weight, inertia, stall, G limits</span></button></div>
   <div id="hangar" class="air" role="group" aria-label="Choose your aircraft"></div>
   <div id="ride" class="raceonly pick" role="group" aria-label="Choose your vehicle" hidden></div>
   <div id="track" class="raceonly pick" role="group" aria-label="Choose a track" hidden></div>
@@ -851,6 +852,10 @@ function landMeshes(){const n=LAND.n,C=LAND.cell,out=[],S_=25,h=(i,j)=>LAND.H[cl
 function buildWorld(){cityTexture();const pilot=pilotMesh();MESH={canopy:canopyMesh(CANOPY,[.16,.10,.03]),frame:canopyFrame(),pilot,msl:[0,1,2].map(missileMesh),petals:petalMesh(),plume:plumeGeo(),legs:legsMesh(),panel:panelMesh(),
   pit:cockpit(),stick:stickMesh(false),thr:stickMesh(true),land:landMeshes(),trench:buildTrench(),isles:ISLES.map(s=>{const m=islandMesh(s);m.far=islandMesh(s,true).mesh;return m}),arches:ARCHES.map(archMesh),city:cityMesh(),atoll:atollMesh(),base:baseMesh()}}
 
+/* ---------- handling: arcade helps the player, realistic makes everyone obey weight and inertia ---------- */
+let arcade=true;try{arcade=localStorage.getItem("felon-feel")!=="real"}catch(e){}
+/* 1 = arcade assists, -1 = realistic, 0 = the computer in an arcade game */
+const feel=u=>!arcade?-1:(u===(battle==="air"?player:GD.hero)?1:0);
 /* ---------- aircraft physics (shared by player and AI) ---------- */
 const G=9.81;
 function Plane(type,pos,dir){const q=qbasis(dir,[0,1,0]),T=AIR[type];return{type,T,pos:[...pos],vel:mul(norm(dir),240),q,w:[0,0,0],
@@ -868,30 +873,38 @@ function engine(P,dt,V_){const T=P.T,thr=P.in.thr,n=T.noz.length,out=P.fuel<=0;
   P.fuel=Math.max(0,P.fuel-(dry*2.1e-5+(wet>0?(dry+wet)*5.3e-5-dry*2.1e-5:0))*sigma*dt);
   if(!out&&P.fuel<=0&&P===player)say("FUEL EXHAUSTED — FLAMEOUT",5);
   return(dry+wet)*lapse}
-function fly(P,dt){const T=P.T,i=P.in,V_=Math.max(len(P.vel),1),vh=mul(P.vel,1/V_),f=fwdOf(P),u=qrot(P.q,[0,1,0]),r=qrot(P.q,[1,0,0]);
+function fly(P,dt){const T=P.T,i=P.in,A=P===player&&arcade,R=P===player&&!arcade,V_=Math.max(len(P.vel),1),vh=mul(P.vel,1/V_),f=fwdOf(P),u=qrot(P.q,[0,1,0]),r=qrot(P.q,[1,0,0]);
   const vb=qrot(qinv(P.q),P.vel),al=Math.atan2(-vb[1],-vb[2]),be=Math.asin(clamp(vb[0]/V_,-1,1)),aa=Math.abs(al),as=T.aMax;
   let cl=aa<as?4.2*al:Math.sign(al)*lerp(4.2*as,Math.max(Math.sin(2*aa)*1.05,0),clamp((aa-as)/.3,0,1));
   const mass=massOf(P),rho=Math.exp(-Math.max(P.pos[1],0)/11000),qd=.6125*T.S/mass*rho*V_*V_;
   let lift=clamp(qd*cl,-5*G,(T.gMax+.6)*G);
   let ld=sub(u,mul(vh,dot(u,vh)));ld=len(ld)>.05?norm(ld):[0,0,0];
   let side=sub(r,mul(vh,dot(r,vh)));side=norm(side);
-  const thr=engine(P,dt,V_)/mass,wave=1+.55*Math.exp(-(((P.mach-1.05)/.17)**2))+(P.mach>1.2?.15:0);
-  const sa=Math.sin(al),cd=T.cd0*wave+T.k*Math.min(cl*cl,3.2)+sa*sa*(aa>as?1.3:.1)+(i.brake?.07:0)+Math.abs(be)*.08;
+  if(A)P.fuel=Math.max(P.fuel,T.fuel*.7);
+  const thr=engine(P,dt,V_)/mass*(A?1.25:1),wave=1+.55*Math.exp(-(((P.mach-1.05)/.17)**2))+(P.mach>1.2?.15:0);
+  const sa=Math.sin(al),cd=T.cd0*wave+T.k*Math.min(cl*cl,3.2)*(A?.4:1)+sa*sa*(aa>as?1.3:.1)+(i.brake?.07:0)+Math.abs(be)*.08;
   let aero=add(add(mul(ld,lift),mul(side,-qd*1.4*be)),mul(vh,-Math.min(qd*cd,11*G)));
   const acc=add(add(aero,mul(f,thr)),[0,-G,0]);
+  if(A&&V_<140){const push=(140-V_)*.14;for(let k=0;k<3;k++)acc[k]+=f[k]*push}
   P.g=dot(add(aero,mul(f,thr)),u)/G;P.aoa=al;
   /* fly-by-wire: stick asks for load factor, computer limits angle of attack */
-  const post=i.psm&&T.tvc,auth=clamp((V_-30)/150,post?.8:.18,1);
+  const post=i.psm&&T.tvc,auth=A?clamp((V_-10)/90,.7,1):R?clamp((V_-50)/230,post?.6:.12,1)*(V_>330?clamp(1-(V_-330)/600,.6,1):1):clamp((V_-30)/150,post?.8:.18,1);
   const nd=clamp(u[1],-1,1)+i.p*(i.p>0?T.gMax-clamp(u[1],0,1):3.5);
-  const ad=clamp(nd*G/(Math.max(qd,1)*4.2),-.22,as);
+  const ad=clamp(nd*G/(Math.max(qd,1)*4.2),-.22,A?as*.9:R?as*1.15:as);
   const path=dot(acc,u)/V_,pathY=dot(acc,r)/V_;
-  let wx=clamp(path+4.5*(ad-al),-1.1,1.25)*auth;
+  let wx=clamp((path+4.5*(ad-al))*(A?1.25:1),A?-1.7:-1.1,A?1.9:1.25)*auth;
   let wy=-clamp(pathY+2.8*be+i.y*.45,-.9,.9)*auth;
-  let wz=-i.r*T.roll*clamp(V_/190,.3,1)*(post?.6:1);
+  let wz=-i.r*T.roll*clamp(V_/190,A?.8:.3,1)*(post?.6:1)*(A?1.3:R?.85:1);
   if(post){wx=Math.abs(i.p)>.05?i.p*2.1:clamp(-al*2.5,-1.6,1.6);wy=-(i.y*1.3+(Math.abs(i.y)<.05?be:0))}
-  const k=Math.min(1,dt*7);P.w[0]+=(wx-P.w[0])*k;P.w[1]+=(wy-P.w[1])*k;P.w[2]+=(wz-P.w[2])*Math.min(1,dt*9);
+  /* realistic: ask too much of the wing when slow and it drops */
+  P.stall=R&&!post&&aa>as*.9&&V_<230?clamp((aa-as*.9)/(as*.3)+(230-V_)/400,0,1):0;
+  if(P.stall){wz+=(Math.sin(S.time*5.3)+Math.sin(S.time*8.9)*.6)*1.5*P.stall;wy+=Math.sin(S.time*3.7)*.5*P.stall;wx*=1-.5*P.stall;S.shake=Math.max(S.shake,.14*P.stall)}
+  const k=Math.min(1,dt*(A?12:R?4:7));P.w[0]+=(wx-P.w[0])*k;P.w[1]+=(wy-P.w[1])*k;P.w[2]+=(wz-P.w[2])*Math.min(1,dt*(A?14:R?4.5:9));
   const wl=len(P.w);if(wl>1e-6){const a=mul(P.w,1/wl);P.q=qnorm(qmul(P.q,qaxis(a[0],a[1],a[2],wl*dt)))}
-  P.vel=add(P.vel,mul(acc,dt));P.pos=add(P.pos,mul(P.vel,dt))}
+  P.vel=add(P.vel,mul(acc,dt));
+  /* arcade: the jet goes where the nose points */
+  if(A&&!post){const sp=len(P.vel),d=norm(add(mul(norm(P.vel),1),mul(sub(fwdOf(P),norm(P.vel)),Math.min(1,dt*1.6))));P.vel=mul(d,sp)}
+  P.pos=add(P.pos,mul(P.vel,dt))}
 /* autopilot: turn the nose toward a world direction */
 function steer(P,dir){const l=qrot(qinv(P.q),norm(dir)),off=Math.acos(clamp(-l[2],-1,1)),i=P.in;
   const up=qrot(qinv(P.q),[0,1,0]),level=Math.atan2(up[0],up[1]);
@@ -1091,6 +1104,13 @@ function playerInput(dt){const i=player.in,K=c=>keys[c]?1:0;
   else if(mouseMode&&aimActive&&aiming()&&!i.psm)steer(player,aim);
   else if(mouseMode&&aimActive&&i.psm){const l=qrot(qinv(player.q),aim);i.p=clamp(l[1]*2.5,-1,1);i.y=clamp(l[0]*2.5,-1,1);i.r=0}
   else{i.p=i.r=i.y=0}
+  if(!arcade){const g=player.g;player.strain=clamp((player.strain||0)+(g>5.5?(g-5.5)/17:g<-2?(-2-g)/6:-.4)*dt,0,1.25);
+    if(player.strain>=1.2){player.out=2.2;say("G-LOC — YOU BLACKED OUT",2.2)}
+    if(player.out>0){player.out-=dt;player.strain=Math.max(player.strain,.75);i.p=i.r=i.y=0;i.psm=false;aimActive=false;return}}
+  else{player.strain=player.out=0;
+    /* pull up by itself before the ground arrives */
+    const P=player,v=P.vel,low=t=>P.pos[1]+v[1]*t<ground(P.pos[0]+v[0]*t,P.pos[2]+v[2]*t)+45;
+    if(v[1]<25&&(low(1)||low(2)||low(3.2))){const h=norm([v[0],0,v[2]]);steer(P,norm([h[0],.9,h[2]]));i.psm=false;say("AUTO PULL-UP",.4)}}
   if(keys.Space||mouseDown[0])fireGun(player);if(keys.KeyX)dropFlares(player)}
 
 /* ---------- game flow ---------- */
@@ -1131,7 +1151,7 @@ function step(dt){S.time+=dt;S.msgT-=dt;S.shake*=1-dt*4;S.flash-=dt*1.5;S.hitMar
     else if(!P.gone){P.vel[1]-=G*dt*2;P.vel=mul(P.vel,1-dt*.15);P.pos=add(P.pos,mul(P.vel,dt));P.q=qnorm(qmul(P.q,qaxis(0,0,1,P.spin*dt)));
       puff(P.pos,[0,3,0],4,9,2,[.1,.09,.09],false,.85);puff(P.pos,[...P.vel],4,2,.1,[1,.5,.1],true);if(hitWorld(P.pos,3)){boom(P.pos,true);P.gone=true}}}
   if(!target||!target.alive){const l=enemies.filter(e=>e.alive);l.sort((a,b)=>len(sub(a.pos,player.pos))-len(sub(b.pos,player.pos)));target=l[0]||null;player.lock=0}
-  updateLock(player,target,dt,1.3);
+  updateLock(player,target,dt,arcade?.8:1.5);
   {const w=missiles.find(m=>m.t===player);S.warn=!!w;S.warnK=w?w.kind:0}
   stepWeapons(dt);
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts.splice(i,1);continue}if(p.grav)p.v=[p.v[0],p.v[1]-p.grav*dt,p.v[2]];p.p[0]+=p.v[0]*dt;p.p[1]+=p.v[1]*dt;p.p[2]+=p.v[2]*dt;p.size=Math.max(.1,p.size+p.grow*dt)}
@@ -1404,6 +1424,7 @@ function drawHUD(w,h){H.clearRect(0,0,w,h);if(!player)return;const s=Math.max(.6
   const text=(t,x,y,c=GR,sz=15,al="center")=>{H.font=`bold ${sz*s}px ui-monospace,Consolas,monospace`;H.textAlign=al;H.fillStyle="rgba(0,10,8,.6)";H.fillText(t,x+1.5,y+1.5);H.fillStyle=c;H.fillText(t,x,y)};
   const line=(x0,y0,x1,y1)=>{H.beginPath();H.moveTo(x0,y0);H.lineTo(x1,y1);H.stroke()},circ=(x,y,r,a=1)=>{H.beginPath();H.arc(x,y,r,-1.5708,-1.5708+a*6.2832);H.stroke()};
   if(S.flash>0){H.fillStyle=`rgba(255,40,20,${S.flash*.5})`;H.fillRect(0,0,w,h)}
+  if(battle==="air"&&S.running&&P.alive&&(P.strain>.4||P.out>0)){const red=P.g<0,k=clamp((P.strain-.4)/.7,0,1),c=red?"120,0,0":"0,0,0";const g=H.createRadialGradient(cx,cy,h*(.55-.5*k),cx,cy,h*(1-.55*k));g.addColorStop(0,`rgba(${c},${P.out>0?.97:k*.25})`);g.addColorStop(1,`rgba(${c},${P.out>0?1:.35+.65*k})`);H.fillStyle=g;H.fillRect(0,0,w,h)}
   if(battle!=="air"){gHUD(w,h);return}
   if(!S.running)return;
   if(P.g>7.5){const g=H.createRadialGradient(cx,cy,h*.25,cx,cy,h*.8);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,`rgba(0,0,0,${clamp((P.g-7.5)*.3,0,.6)})`);H.fillStyle=g;H.fillRect(0,0,w,h)}
@@ -1438,6 +1459,8 @@ function drawHUD(w,h){H.clearRect(0,0,w,h);if(!player)return;const s=Math.max(.6
   text(`HDG ${String(Math.round((Math.atan2(f[0],-f[2])*180/Math.PI+360)%360)).padStart(3,"0")}`,cx,26*s);
   if(P.alive&&len(P.vel)<120&&!P.in.psm)text("LOW SPEED",cx,cy+h*.2,YE,18);
   if(P.alive&&P.in.psm)text("POST-STALL",cx,cy+h*.17,YE,15);
+  if(P.alive&&P.stall>.15&&Math.floor(S.time*5)%2)text("STALL — NOSE DOWN, ADD THRUST",cx,cy+h*.24,RD,18);
+  text(arcade?"ARCADE":"REALISTIC",cx,44*s,arcade?GR:YE,12);
   if(P.alive&&(P.pos[1]+P.vel[1]*4<ground(P.pos[0]+P.vel[0]*3,P.pos[2]+P.vel[2]*3)+15)&&Math.floor(S.time*6)%2)text("PULL UP",cx,cy+h*.12,RD,30);
   if(S.warn&&Math.floor(S.time*6)%2){text("MISSILE",cx,cy-h*.2,RD,30);text(S.warnK?"RADAR: TURN ACROSS IT + X":"HEAT: THROTTLE BACK + X",cx,cy-h*.2+22*s,YE,13)}
   if(Math.hypot(P.pos[0],P.pos[2])>7500)text("LEAVING COMBAT AREA — TURN BACK",cx,cy-h*.27,YE,18);
@@ -1878,7 +1901,7 @@ function burst(p,size){const d=len(sub(p,cam.pos||p));for(let i=0;i<10;i++){cons
   puff(p,[0,0,0],size*2.6,size*8,.1,[1,.93,.75],true);sfx.boom(d*(size<2?3:1),size>2.5);S.shake=Math.max(S.shake,clamp(size*6/(d+10),0,.6))}
 const flashAt=(p,d,s)=>{puff(p,mul(d,8),s,s*4,.07,[1,.8,.4],true);for(let i=0;i<5;i++)puff(add(p,mul(d,i*s*.4)),add(mul(d,rnd(2,9)),[rnd(-1,1),1,rnd(-1,1)]),s*.5,s*1.3,rnd(.5,1.4),[.6,.57,.52],false,.4)};
 function endBattle(won,text){if(S.over)return;S.over=true;S.endT=3;GD.result=text;say(won?"VICTORY":"DEFEAT",9)}
-function hurt(u,d){if(!u.alive)return;u.hp-=d;u.hitAt=S.time;if(u===GD.hero){S.flash=.45;S.shake=Math.min(1,S.shake+d/60);sfx.hit()}if(u.hp<=0){u.hp=0;u.alive=false;u.dead=0;u.way=Math.random();
+function hurt(u,d){if(!u.alive)return;if(u===GD.hero&&battle==="trench")d*=arcade?.5:1.7;u.hp-=d;u.hitAt=S.time;if(u===GD.hero){S.flash=.45;S.shake=Math.min(1,S.shake+d/60);sfx.hit()}if(u.hp<=0){u.hp=0;u.alive=false;u.dead=0;u.way=Math.random();
   if(battle!=="trench"){burst(add(u.pos,[0,battle==="ship"?8:2,0]),battle==="ship"?11:4);if(u.team){GD.left--;say(`ENEMY ${battle==="ship"?"SHIP":"TANK"} DESTROYED — ${GD.left} LEFT`,2.5);if(!GD.left)endBattle(true,`Victory. The enemy ${battle==="ship"?"fleet":"armour"} is destroyed`)}
       if(u===GD.hero)endBattle(false,`Your ${battle==="ship"?"ship was sunk":"tank was knocked out"}`)}
   else if(u===GD.hero){say("YOU ARE DOWN — REINFORCING",2.5);GD.resp=3.5}}}
@@ -1894,7 +1917,7 @@ function stepShells(dt){const ship=battle==="ship";
     for(const u of GD.units){if(!u.alive||u.team===s.o.team)continue;
       if(ship){const f=fwdY(u.yaw),C=shipOf(u);for(const k of[-58,-35,-12,12,35,58]){const c=add(u.pos,mul(f,k*C.len));c[1]=s.torp?s.p[1]:6*C.h;if(segDist(o,s.p,c)<(s.torp?14:15)*Math.max(C.beam,.6)){hit=u;break}}}
       else if(segDist(o,s.p,add(u.pos,[0,1.5,0]))<2.9)hit=u;if(hit)break}
-    if(hit){const d=s.dmg*(ship?1/shipOf(hit).arm:spec_(s.o).dmg/spec_(hit).arm)*(s.o===GD.hero?1:s.o.team?LV[skill].dmg*(ship?(hit===GD.hero?.2:.4):(hit===GD.hero?.55:.68)):(ship?.8:1))*rnd(.85,1.15);hurt(hit,d);burst(s.torp?add(s.p,[0,4,0]):s.p,s.torp?9:s.size);if(s.o===GD.hero){S.hitMark=.3;sfx.tick()}end=true}
+    if(hit){const d=s.dmg*(ship?1/shipOf(hit).arm:spec_(s.o).dmg/spec_(hit).arm)*(s.o===GD.hero?1:s.o.team?LV[skill].dmg*(ship?(hit===GD.hero?.2:.4):(hit===GD.hero?.55:.68)):(ship?.8:1))*rnd(.85,1.15);let k_=1;if(!arcade&&!ship){const c=dot(fwdY(hit.yaw),norm([s.v[0],0,s.v[2]]));k_=c<-.72?.65:c>.55?1.55:1;if(s.o===GD.hero&&k_!==1)say(k_<1?"GLANCING OFF FRONT ARMOUR":"HIT IN THE REAR",1.2)}hurt(hit,d*k_);burst(s.torp?add(s.p,[0,4,0]):s.p,s.torp?9:s.size);if(s.o===GD.hero){S.hitMark=.3;sfx.tick()}end=true}
     else if(s.p[1]<=surface(s.p[0],s.p[2])&&!s.torp){end=true;if(landH(s.p[0],s.p[2])<0){const p=[s.p[0],1,s.p[2]];for(let k=0;k<14;k++)puff(p,[rnd(-4,4),rnd(10,38),rnd(-4,4)],s.size,s.size*1.6,rnd(.8,1.6),[.88,.94,1],false,.8,16);sfx.boom(len(sub(p,cam.pos||p)),false)}else{burst([s.p[0],surface(s.p[0],s.p[2])+.4,s.p[2]],s.size*.8);for(const u of GD.units)if(u.alive&&u.team!==s.o.team&&len(sub(u.pos,s.p))<6)hurt(u,s.dmg*.2)}}
     else if(s.torp){if(landH(s.p[0],s.p[2])>0){end=true;burst(s.p,5)}s.t+=dt;if(s.t>.08){s.t=0;puff([s.p[0],.6,s.p[2]],[0,.1,0],2,1.6,5,[.9,.95,1],false,.55)}}
     if(end)GD.shells.splice(i,1)}}
@@ -1905,12 +1928,17 @@ function gunPose(u){const T=TANKS[u.kind]||TANKS.tiger1,n=groundN(u.pos[0],u.pos
 const groundN=(x,z)=>norm([landH(x-2.5,z)-landH(x+2.5,z),5,landH(x,z-2.5)-landH(x,z+2.5)]);
 /* point the turret and gun at a world point, limited by traverse speed */
 function layGun(u,aim,dt,v,g){const{q}=gunPose(u),o=add(u.pos,[0,2,0]),rel=sub(aim,o),dist=Math.hypot(rel[0],rel[2]),el=elevFor(dist,rel[1],v,g),want=dirOf(yawOf(rel),el),l=qrot(qinv(q),want);
-  const ly=yawOf(l),lp=Math.asin(clamp(l[1],-1,1));u.tyaw=u.yaw+turnTo(wrap(u.tyaw-u.yaw),ly,dt*(battle==="ship"?.6:.75));u.pit=clamp(turnTo(u.pit,lp,dt*.5),-.16,battle==="ship"?.7:.38);
+  const ly=yawOf(l),lp=Math.asin(clamp(l[1],-1,1));const q_=[.65,1,2.2][feel(u)+1];u.tyaw=u.yaw+turnTo(wrap(u.tyaw-u.yaw),ly,dt*(battle==="ship"?.6:.75)*q_);u.pit=clamp(turnTo(u.pit,lp,dt*.5*q_),-.16,battle==="ship"?.7:.38);
   return Math.abs(wrap(u.tyaw-u.yaw-ly))+Math.abs(u.pit-lp)}
-function driveTank(u,dt){const f=fwdY(u.yaw),slope=(landH(u.pos[0]+f[0]*3,u.pos[2]+f[2]*3)-u.pos[1])/3,top=(u.thr>=0?15:6)*spec_(u).spd;
-  u.spd+=(u.thr*top*clamp(1-slope*1.9*Math.sign(u.thr||1),.15,1.35)-u.spd)*Math.min(1,dt*1.1);u.yaw+=u.rud*.75*dt*(u.spd<-.5?-1:1);
+function driveTank(u,dt){const f=fwdY(u.yaw),slope=(landH(u.pos[0]+f[0]*3,u.pos[2]+f[2]*3)-u.pos[1])/3,m=feel(u),K=spec_(u).spd;
+  if(m<0){ /* mass, a gearbox and gravity: slow to get going, slow to stop */
+    const top=(u.thr>=0?13.5:4.5)*K,want=u.thr*top,drive=Math.abs(u.thr)>.05&&Math.sign(want)===Math.sign(u.spd||want),rate=drive?2.6*K*(1-.65*clamp(Math.abs(u.spd)/top,0,1)):Math.abs(u.thr)>.05?4.2:1.3;
+    u.spd+=clamp(want-u.spd,-rate*dt,rate*dt)-clamp(slope,-.6,.6)*5*dt;
+    u.yr=(u.yr||0)+(u.rud*.6*(1-.5*clamp(Math.abs(u.spd)/14,0,1))-(u.yr||0))*Math.min(1,dt*2.2);u.yaw+=u.yr*dt*(u.spd<-.5?-1:1);u.spd*=1-Math.abs(u.yr)*dt*.4}
+  else{const a=m>0,top=(u.thr>=0?(a?23:15):(a?13:6))*K;
+    u.spd+=(u.thr*top*clamp(1-slope*(a?.8:1.9)*Math.sign(u.thr||1),a?.55:.15,1.35)-u.spd)*Math.min(1,dt*(a?3.2:1.1));u.yaw+=u.rud*(a?1.45:.75)*dt*(u.spd<-.5?-1:1)}
   let x=u.pos[0]+f[0]*u.spd*dt,z=u.pos[2]+f[2]*u.spd*dt;const h=landH(x,z);
-  if(h<1.2||(h-u.pos[1])>Math.abs(u.spd*dt)*1.1+.05){u.spd*=-.2;return}
+  if(h<1.2||(h-u.pos[1])>Math.abs(u.spd*dt)*(m>0?2.1:1.1)+.05){u.spd*=-.2;return}
   for(const q of HOUSES){const dx=x-q.x,dz=z-q.z,d=Math.hypot(dx,dz),r=Math.max(q.w,q.d)/2+2.2;if(d<r){x=q.x+dx/(d||1)*r;z=q.z+dz/(d||1)*r;u.spd*=.9}}
   for(const o of GD.units){if(o===u)continue;const dx=x-o.pos[0],dz=z-o.pos[2],d=Math.hypot(dx,dz);if(d<6.4&&d>0){x+=dx/d*(6.4-d)*.6;z+=dz/d*(6.4-d)*.6;u.spd*=.96}}
   u.pos[0]=x;u.pos[2]=z;u.pos[1]=landH(x,z);
@@ -1925,12 +1953,19 @@ function tankAI(u,dt){const k=LV[skill],[e,d]=nearest(u);if(!e){u.thr=u.rud=0;re
 /* ---- warships ---- */
 function shipGuns(u,aim,dt){const f=fwdY(u.yaw);const C=shipOf(u);if(!u.tur||u.tur.length!==C.mounts.length)u.tur=C.mounts.map(m=>({a:m[2],p:0,off:9}));
   return C.mounts.map((m,i)=>{const T=u.tur[i],p=add(u.pos,[f[0]*m[0],m[1]+1.2,f[2]*m[0]]),rel=sub(aim,p),dist=Math.hypot(rel[0],rel[2]),el=elevFor(dist,rel[1],420,9.8),ly=wrap(yawOf(rel)-u.yaw),arc=2.45;
-    const off=wrap(ly-m[2]),want=clamp(off,-arc,arc),cur=wrap(T.a-m[2]);T.a=m[2]+cur+clamp(want-cur,-dt*.6*C.turn,dt*.6*C.turn);T.p+=clamp(clamp(el,-.03,.6)-T.p,-dt*.4,dt*.4);
+    const off=wrap(ly-m[2]),want=clamp(off,-arc,arc),cur=wrap(T.a-m[2]);const q_=[.6,1,2.6][feel(u)+1];T.a=m[2]+cur+clamp(want-cur,-dt*.6*C.turn*q_,dt*.6*C.turn*q_);T.p+=clamp(clamp(el,-.03,.6)-T.p,-dt*.4*q_,dt*.4*q_);
     T.ok=Math.abs(off)<=arc&&Math.abs(want-wrap(T.a-m[2]))<.03&&Math.abs(el-T.p)<.01;const d=dirOf(u.yaw+T.a,T.p);return{T,p:add(p,mul(d,14*C.gun)),d}})}
 function salvo(u,guns,spread){let n=0;const C=shipOf(u);for(const g of guns){if(!g.T.ok)continue;const r=qrot(qaxis(0,1,0,u.yaw+g.T.a),[1,0,0]);for(const s of C.barrels){const d=norm(add(g.d,[rnd(-1,1)*spread,rnd(-1,1)*spread*.5,rnd(-1,1)*spread]));fireShell(u,add(g.p,mul(r,s*C.gun)),d,420,9.8,4*C.dmg,5*C.gun)}n++}return n}
 function launchTorpedoes(u,dir){for(const k of[-.035,.035]){const d=fwdY(yawOf(dir)+k);GD.shells.push({torp:true,p:add(u.pos,[d[0]*30,.2,d[2]*30]),v:mul(d,42),g:0,o:u,dmg:45,size:6,life:60,t:0})}sfx.launch(len(sub(u.pos,cam.pos||u.pos)))}
-function driveShip(u,dt){if(u.alive){u.spd+=(u.thr*17*shipOf(u).spd-u.spd)*Math.min(1,dt*.18);u.yaw+=u.rud*.11*shipOf(u).turn*dt*clamp(Math.abs(u.spd)/8,0,1)}else{u.spd*=1-dt*.3;u.dead+=dt}
-  const f=fwdY(u.yaw),x=u.pos[0]+f[0]*u.spd*dt,z=u.pos[2]+f[2]*u.spd*dt;if(landH(x+f[0]*88*shipOf(u).len,z+f[2]*88*shipOf(u).len)<-2){u.pos[0]=x;u.pos[2]=z}else u.spd=0;
+function driveShip(u,dt){const m=feel(u),C=shipOf(u);
+  if(!u.alive){u.spd*=1-dt*.3;u.dead+=dt;u.course=u.yaw}
+  else if(m<0){ /* tens of thousands of tonnes: slow helm, long run-up, the stern skids through turns, flooding slows her */
+    u.helm=(u.helm||0)+clamp(u.rud-(u.helm||0),-dt*.3,dt*.3);
+    const way=clamp(Math.abs(u.spd)/9,.18,1)*(u.spd<-.3?-1:1);u.yr=(u.yr||0)+(u.helm*.095*C.turn*way-(u.yr||0))*Math.min(1,dt*.4);u.yaw+=u.yr*dt;
+    const want=u.thr*17*C.spd*(.45+.55*u.hp/100)*(1-.35*clamp(Math.abs(u.yr)/(.095*C.turn),0,1));u.spd+=(want-u.spd)*Math.min(1,dt*.075);
+    u.course=(u.course??u.yaw)+wrap(u.yaw-(u.course??u.yaw))*Math.min(1,dt*.55)}
+  else{const a=m>0;u.spd+=(u.thr*(a?24:17)*C.spd-u.spd)*Math.min(1,dt*(a?.7:.18));u.yaw+=u.rud*(a?.27:.11)*C.turn*dt*(a?clamp(Math.abs(u.spd)/4+.4,0,1):clamp(Math.abs(u.spd)/8,0,1));u.course=u.yaw}
+  const f=fwdY(u.course??u.yaw),x=u.pos[0]+f[0]*u.spd*dt,z=u.pos[2]+f[2]*u.spd*dt;if(landH(x+f[0]*88*C.len,z+f[2]*88*C.len)<-2){u.pos[0]=x;u.pos[2]=z}else u.spd=0;
   for(const o of GD.units){if(o===u||!o.alive)continue;const dx=u.pos[0]-o.pos[0],dz=u.pos[2]-o.pos[2],d=Math.hypot(dx,dz);if(d<130&&d>0){u.pos[0]+=dx/d*(130-d)*dt;u.pos[2]+=dz/d*(130-d)*dt}}
   u.pos[1]=Math.sin(S.time*.9+u.pos[0])*.4-u.dead*1.1;
   if(u.alive&&Math.abs(u.spd)>3&&Math.random()<dt*26)for(const s of[-1,1])puff(add(u.pos,[(-f[0]*76+f[2]*s*6)*shipOf(u).len,.6,(-f[2]*76-f[0]*s*6)*shipOf(u).len]),[f[2]*s*2.4,0,-f[0]*s*2.4],3,2.4,6,[.9,.95,1],false,.42);
@@ -1971,7 +2006,7 @@ function soldierAI(u,dt){const k=LV[skill],s=u.team?-1:1;u.t-=dt;u.cd-=dt;let[e,
 function reinforce(team,n){const dead=GD.units.filter(u=>u.team===team&&!u.alive&&u!==GD.hero&&u.dead>6);
   for(const u of dead){const key=team?"foes":"left";if(n<=0||GD[key]<=0)break;GD[key]--;n--;const x=u.sx;Object.assign(u,{alive:true,hp:100,dead:0,state:"hold",holdTeam:undefined,up:false,yaw:team?Math.PI:0});u.pos=[TR.x+x,0,TR.z+(team?-62:62)];u.pos[1]=trH(u.pos[0],u.pos[2])}}
 function trenchStep(dt){const h=GD.hero,k=LV[skill];
-  if(h.alive)heroSoldier(dt);else if(GD.resp>0){GD.resp-=dt;if(GD.resp<=0){if(GD.left>0){GD.left--;Object.assign(h,{alive:true,hp:100,dead:0,ammo:GUNS[h.gun].mag,mags:{},nades:4,reload:0,ping:0});h.pos=[TR.x+rnd(-20,20),0,TR.z+49];h.pos[1]=trH(h.pos[0],h.pos[2]);GD.yaw=0;GD.pit=0}else endBattle(false,"Your line has fallen. No reinforcements left")}}
+  if(h.alive)heroSoldier(dt);else if(GD.resp>0){GD.resp-=dt;if(GD.resp<=0){if(GD.left>0){GD.left--;Object.assign(h,{alive:true,hp:100,dead:0,ammo:GUNS[h.gun].mag,mags:{},nades:4,reload:0,ping:0,stam:1,mx:0,mz:0});h.pos=[TR.x+rnd(-20,20),0,TR.z+49];h.pos[1]=trH(h.pos[0],h.pos[2]);GD.yaw=0;GD.pit=0}else endBattle(false,"Your line has fallen. No reinforcements left")}}
   for(const u of GD.units){if(!u.alive){u.dead+=dt;settle(u,dt)}else if(u!==h)soldierAI(u,dt)}
   GD.assault-=dt;if(GD.assault<=0){GD.assault=rnd(22,32)*k.rate;const l=GD.units.filter(u=>u.team===1&&u.alive&&u.state==="hold").sort(()=>Math.random()-.5).slice(0,3+skill);for(const u of l){u.state="charge"}if(l.length){say("WHISTLES — ENEMY CHARGING THE WIRE",3);sfx.noise(.2,1.2,3000)}}
   GD.rt=(GD.rt||0)+dt;if(GD.rt>2.5){GD.rt=0;reinforce(0,2);reinforce(1,2)}
@@ -1981,16 +2016,21 @@ function trenchStep(dt){const h=GD.hero,k=LV[skill];
   for(let i=GD.nades.length-1;i>=0;i--){const n=GD.nades[i];n.t-=dt;n.v[1]-=9.8*dt;const p=add(n.p,mul(n.v,dt)),g=trH(p[0],p[2]);if(p[1]<g+.08){p[1]=Math.max(n.p[1],g+.08);n.v=[n.v[0]*.35,Math.abs(n.v[1])*.22,n.v[2]*.35];if(g>n.p[1]+.3){p[0]=n.p[0];p[2]=n.p[2];n.v[0]*=-1;n.v[2]*=-1}}n.p=p;
     if(n.t<=0){burst(add(n.p,[0,.3,0]),1.8);for(const u of GD.units){const d=len(sub(add(u.pos,[0,1,0]),n.p));if(u.alive&&d<8&&(d<2.5||sees(add(n.p,[0,.5,0]),add(u.pos,[0,1.2,0]))))hurt(u,(u===h?70:150)*(1-d/8))}GD.nades.splice(i,1)}}}
 function heroSoldier(dt){const h=GD.hero,K=c=>keys[c]?1:0;let f=K("KeyW")+K("ArrowUp")-K("KeyS")-K("ArrowDown"),r=K("KeyD")-K("KeyA");if(touchStick){f=-touchStick[1];r=touchStick[0]}
-  const l=Math.hypot(f,r);h.moving=l>.2;const sprint=(keys.ShiftLeft||keys.ShiftRight)&&f>0;h.sprint=sprint&&h.moving;h.side=r;
-  if(h.moving){const v=(sprint?5.6:3.4)*(GD.zoom?.55:1)*dt/Math.max(l,1),a=fwdY(GD.yaw),b=[-a[2],0,a[0]];moveMan(h,(a[0]*f+b[0]*r)*v,(a[2]*f+b[2]*r)*v,!!keys.Space)}
-  settle(h,dt);h.yaw=GD.yaw;h.cd-=dt;h.kick=Math.max(0,(h.kick||0)-dt*6);h.hp=Math.min(100,h.hp+dt*3);
+  const l=Math.hypot(f,r);h.moving=l>.2;h.stam=h.stam??1;const sprint=(keys.ShiftLeft||keys.ShiftRight)&&f>0&&(arcade||h.stam>.04);h.sprint=sprint&&h.moving;h.side=r;
+  h.stam=arcade?1:clamp(h.stam+(h.sprint?-1/7:h.moving?1/11:1/5)*dt,0,1);
+  {const v=(arcade?(sprint?7.8:5):(sprint?5.2:2.9))*(GD.zoom?(arcade?.75:.5):1)/Math.max(l,1),a=fwdY(GD.yaw),b=[-a[2],0,a[0]],k=arcade?1:Math.min(1,dt*6);
+    h.mx=(h.mx||0)+((h.moving?(a[0]*f+b[0]*r)*v:0)-(h.mx||0))*k;h.mz=(h.mz||0)+((h.moving?(a[2]*f+b[2]*r)*v:0)-(h.mz||0))*k;
+    if(Math.hypot(h.mx,h.mz)>.15&&!moveMan(h,h.mx*dt,h.mz*dt,arcade||!!keys.Space))h.mx=h.mz=0}
+  /* realistic: the rifle never sits quite still, worse when out of breath */
+  if(!arcade){const m=(GD.zoom?.006:.004)*(1+(1-h.stam)*5);GD.yaw+=Math.sin(S.time*1.7)*m*dt;GD.pit+=Math.cos(S.time*2.3)*m*dt}
+  settle(h,dt);h.yaw=GD.yaw;h.cd-=dt;h.kick=Math.max(0,(h.kick||0)-dt*6);if(arcade)h.hp=Math.min(100,h.hp+dt*10);
   h.ping=(h.ping||0)-dt;h.cycle=Math.max(0,(h.cycle||0)-dt);const pull=mouseDown[0]||!!keys.KeyF,press=pull&&!h.held;h.held=pull;const W=GUNS[h.gun];
-  if(h.reload>0){const before=1-h.reload/W.reload;h.reload-=dt;const now=1-h.reload/W.reload;if(before<.3&&now>=.3&&W.mag===30)sfx.noise(.12,.07,1800);if(before<.72&&now>=.72)sfx.noise(.14,.1,2600);if(before<.86&&now>=.86)sfx.noise(.3,.1,1500);if(h.reload<=0)h.ammo=W.mag}
+  if(h.reload>0){const before=1-h.reload/W.reload;h.reload-=dt*(arcade?1.5:1);const now=1-h.reload/W.reload;if(before<.3&&now>=.3&&W.mag===30)sfx.noise(.12,.07,1800);if(before<.72&&now>=.72)sfx.noise(.14,.1,2600);if(before<.86&&now>=.86)sfx.noise(.3,.1,1500);if(h.reload<=0)h.ammo=W.mag}
   else if(!h.ammo&&h.cd<=0)h.reload=W.reload;
-  else if((W.auto?pull:press)&&h.cd<=0&&!sprint&&h.ammo>0&&S.time-(h.swapT??-9)>.4){h.ammo--;h.cd=W.cd;h.kick=1;if(!h.ammo&&h.gun==="garand"){h.ping=.7;h.cd=.45;sfx.ping()}if(h.gun==="kar"&&h.ammo){h.cycle=W.cd;setTimeout(()=>sfx.noise(.16,.09,2200),380);setTimeout(()=>sfx.noise(.16,.09,1600),760)}
-    const eye=add(h.pos,[0,1.7,0]),sp=((GD.zoom?.003:.011)+(h.moving?.012:0))*W.spread,dir=norm(add(dirOf(GD.yaw,GD.pit),[rnd(-1,1)*sp,rnd(-1,1)*sp,rnd(-1,1)*sp])),res=rifleShot(h,eye,dir,h.gun==="tommy"?130:220);
+  else if((W.auto?pull:press)&&h.cd<=0&&(arcade||!sprint)&&h.ammo>0&&S.time-(h.swapT??-9)>.4){h.ammo--;h.cd=W.cd;h.kick=1;if(!h.ammo&&h.gun==="garand"){h.ping=.7;h.cd=.45;sfx.ping()}if(h.gun==="kar"&&h.ammo){h.cycle=W.cd;setTimeout(()=>sfx.noise(.16,.09,2200),380);setTimeout(()=>sfx.noise(.16,.09,1600),760)}
+    const eye=add(h.pos,[0,1.7,0]),sp=((GD.zoom?.003:.011)+(h.moving?(arcade?.004:.024):0))*W.spread*(arcade?.45:1.15),dir=norm(add(dirOf(GD.yaw,GD.pit),[rnd(-1,1)*sp,rnd(-1,1)*sp,rnd(-1,1)*sp])),res=rifleShot(h,eye,dir,h.gun==="tommy"?130:220);
     if(res.hit){const[e,ht]=res.hit;hurt(e,W.dmg[ht>1.5?0:ht>1?1:2]);S.hitMark=.15;sfx.tick();if(!e.alive)say(ht>1.5?"HEADSHOT":"ENEMY DOWN",1);puff(add(eye,mul(dir,res.t)),[0,1,0],.15,.6,.3,[.45,.05,.04],false,.9)}
-    tracer(add(h.pos,[0,1.6,0]),dir,res.t,true);GD.pit+=.016*W.kick*(GD.zoom?.6:1);GD.yaw+=rnd(-.006,.006)*(1+W.kick);const[d_,v_,f_]=W.snd;sfx.noise(d_,v_,f_);sfx.noise(d_*.5,v_*1.6,450)}}
+    tracer(add(h.pos,[0,1.6,0]),dir,res.t,true);const kk=arcade?.35:1.5;GD.pit+=.016*W.kick*(GD.zoom?.6:1)*kk;GD.yaw+=rnd(-.006,.006)*(1+W.kick)*kk;const[d_,v_,f_]=W.snd;sfx.noise(d_,v_,f_);sfx.noise(d_*.5,v_*1.6,450)}}
 /* each gun keeps its own rounds while you swap between them */
 function takeGun(id){const h=GD.hero;if(h.gun===id||!GUNS[id])return;if(h.gun)h.mags[h.gun]=h.ammo;h.gun=myGun=id;h.ammo=h.mags[id]??GUNS[id].mag;h.reload=0;h.ping=0;h.cycle=0;h.cd=.1;h.swapT=S.time}
 function throwNade(){const h=GD.hero;if(!h.alive||h.nades<=0)return;h.nades--;h.nadeT=S.time;GD.nades.push({p:add(h.pos,[0,1.7,0]),v:mul(dirOf(GD.yaw,clamp(GD.pit+.3,-.2,1.1)),17),t:3});say("GRENADE OUT",1)}
@@ -2004,9 +2044,9 @@ function gStep(dt){S.time+=dt;S.msgT-=dt;S.flash-=dt*1.5;S.hitMark-=dt;S.shake*=
   else{const ship=battle==="ship";
     if(h.alive){let f=K("KeyW")-K("KeyS"),r=K("KeyA")-K("KeyD");if(touchStick){f=-touchStick[1];r=-touchStick[0]}
       if(ship){h.thr=clamp(h.thr+f*dt*.6,-.3,1);h.rud=r;const aim=aimPoint(),guns=shipGuns(h,aim,dt);GD.guns=guns;h.cd-=dt;h.torp-=dt;
-        if((mouseDown[0]||keys.Space)&&h.cd<=0&&salvo(h,guns,.0035))h.cd=4*shipOf(h).rl;if((keys.KeyF||mouseDown[2])&&h.torp<=0){launchTorpedoes(h,sub(aim,h.pos));h.torp=18*shipOf(h).torp;say("TORPEDOES AWAY",1.5)}}
+        if((mouseDown[0]||keys.Space)&&h.cd<=0&&salvo(h,guns,arcade?.0025:.006))h.cd=4*shipOf(h).rl*(arcade?.65:1.25);if((keys.KeyF||mouseDown[2])&&h.torp<=0){launchTorpedoes(h,sub(aim,h.pos));h.torp=18*shipOf(h).torp*(arcade?.6:1);say("TORPEDOES AWAY",1.5)}}
       else{h.thr=f;h.rud=r;const aim=aimPoint();layGun(h,aim,dt,600,9.8);h.cd-=dt;h.mg=(h.mg||0)-dt;
-        if(mouseDown[0]&&h.cd<=0){const g=gunPose(h);fireShell(h,add(g.gp,mul(g.dir,g.len)),g.dir,600,9.8,55,2.6);h.cd=3.6*spec_(h).rl;S.shake=.4;sfx.noise(.8,.7,700)}
+        if(mouseDown[0]&&h.cd<=0){const g=gunPose(h),j=arcade?0:.0015+Math.abs(h.spd)*.0022+Math.abs(h.yr||0)*.02,dir=norm(add(g.dir,[rnd(-1,1)*j,rnd(-1,1)*j,rnd(-1,1)*j]));fireShell(h,add(g.gp,mul(g.dir,g.len)),dir,600,9.8,55,2.6);h.cd=3.6*spec_(h).rl*(arcade?.65:1);S.shake=.4;sfx.noise(.8,.7,700)}
         if((keys.Space||keys.KeyF||mouseDown[2])&&h.mg<=0){h.mg=.09;const g=gunPose(h),d=norm(add(g.dir,[rnd(-1,1)*.01,rnd(-1,1)*.01,rnd(-1,1)*.01]));bullets.push({p:add(g.gp,mul(g.dir,2)),v:mul(d,500),o:player,life:.5,small:true});sfx.gun()}}}
     for(const u of GD.units){if(u.alive&&u!==h)(ship?shipAI:tankAI)(u,dt);if(ship)driveShip(u,dt);else if(u.alive)driveTank(u,dt);
       else if(Math.random()<dt*7)puff(add(u.pos,[rnd(-1,1),2,rnd(-1,1)]),[rnd(0,2),rnd(3,6),0],1.5,3.5,3,[.07,.06,.06],false,.85)}
@@ -2223,6 +2263,8 @@ function gHUD(w,h){if(!S.running)return;if(battle==="race")return raceHUD(w,h);c
   text(`${Math.round(fps)} FPS · screen ${hz} Hz · ${gpuName.slice(0,40)}`,w-16*s,by-(touch?-22:46)*s,"#9fbccd",12,"right");
   if(!coarse()&&!locked()&&!freeMouse)text("CLICK TO CAPTURE THE MOUSE",cx,h*.8,"#fff",14);
   if(S.msgT>0)text(S.msg,cx,h*.16,"#fff",20);
+  text(arcade?"ARCADE":"REALISTIC",cx,44*s,arcade?GR:YE,12);
+  if(tr&&!arcade){H.fillStyle="rgba(0,10,8,.6)";H.fillRect(16*s,by-34*s,120*s,6*s);H.fillStyle=u.stam<.25?RD:"#fff";H.fillRect(16*s,by-34*s,120*s*(u.stam??1),6*s);text("STAMINA",16*s,by-40*s,"#9fbccd",11,"left")}
   if(S.hitMark>0){H.strokeStyle="#fff";for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])line(cx+a*9*s,cy+b*9*s,cx+a*18*s,cy+b*18*s)}}
 
 /* ---- input ---- */
@@ -2623,7 +2665,7 @@ const HELP={race:[["W / S","accelerate / brake"],["A / D","steer"],["Space","han
   ship:[["W / S","engine telegraph"],["A / D","rudder"],["Mouse","aim the guns"],["Left click / Space","fire salvo"],["F / right click","torpedoes"],["C","gun sight"],["Arrows","also aim"],["Esc / P","pause"]],
   trench:[["W A S D","move"],["Mouse","look"],["Left click","fire (hold on full-auto)"],["1 – 5","switch gun"],["Right click (hold)","aim down sights"],["R","reload"],["G","grenade"],["Space + move","climb out"],["Shift","sprint"],["C","toggle sights"],["Esc / P","pause"]]};
 const AIRHELP=$("keys").innerHTML;
-function showMode(){for(const b of $("modes").children)b.setAttribute("aria-pressed",b.dataset.m===battle);for(const e of document.querySelectorAll(".air"))e.hidden=battle!=="air";for(const e of document.querySelectorAll(".tankonly"))e.hidden=!(battle==="tank"||battle==="race"&&myRide==="tank");for(const e of document.querySelectorAll(".shiponly"))e.hidden=battle!=="ship";for(const e of document.querySelectorAll(".raceonly"))e.hidden=battle!=="race";for(const[id,v]of[["fleet",myShip],["ride",myRide],["track",myTrack]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.id===v);for(const b of $("garage").children)b.setAttribute("aria-pressed",b.dataset.id===myTank);for(const e of document.querySelectorAll(".trenchonly"))e.hidden=battle!=="trench";for(const b of $("armory").children)b.setAttribute("aria-pressed",b.dataset.id===myGun);
+function showMode(){for(const e of document.querySelectorAll(".feelonly"))e.hidden=battle==="race";for(const b of $("feel").children)b.setAttribute("aria-pressed",(b.dataset.id==="arcade")===arcade);for(const b of $("modes").children)b.setAttribute("aria-pressed",b.dataset.m===battle);for(const e of document.querySelectorAll(".air"))e.hidden=battle!=="air";for(const e of document.querySelectorAll(".tankonly"))e.hidden=!(battle==="tank"||battle==="race"&&myRide==="tank");for(const e of document.querySelectorAll(".shiponly"))e.hidden=battle!=="ship";for(const e of document.querySelectorAll(".raceonly"))e.hidden=battle!=="race";for(const[id,v]of[["fleet",myShip],["ride",myRide],["track",myTrack]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.id===v);for(const b of $("garage").children)b.setAttribute("aria-pressed",b.dataset.id===myTank);for(const e of document.querySelectorAll(".trenchonly"))e.hidden=battle!=="trench";for(const b of $("armory").children)b.setAttribute("aria-pressed",b.dataset.id===myGun);
   $("keys").innerHTML=battle==="air"?AIRHELP:HELP[battle].reduce((o,[k,v],i)=>o+(i%2?"":"<tr>")+`<td>${k}</td><td>${v}</td>`+(i%2?"</tr>":""),"");
   const T={air:["GUN","MSL"],tank:["CANNON","MG"],ship:["GUNS","TORP"],trench:["FIRE","NADE"],race:["DRIFT","BOOST"]}[battle],B=document.querySelectorAll(".tb");
   for(const b of B){const k=b.dataset.k;b.hidden=battle!=="air"&&!["Space","KeyF","KeyC"].includes(k);if(k==="Space")b.textContent=T[0];if(k==="KeyF")b.textContent=T[1]}}
@@ -2655,6 +2697,7 @@ const picker=(box,list,set)=>{for(const[id,name,tag]of list){const b=document.cr
 picker("fleet",Object.entries(FLEET).map(([id,c])=>[id,c.name,c.tag]),id=>myShip=id);
 picker("ride",[["humvee","Humvee","Fast, slides"],["tank","Tank","Heavy, shoves"]],id=>myRide=id);
 picker("track",Object.entries(TRACKS).map(([id,t])=>[id,t.name,t.tag]),id=>myTrack=id);
+for(const b of $("feel").children)b.onclick=()=>{arcade=b.dataset.id==="arcade";try{localStorage.setItem("felon-feel",b.dataset.id)}catch(e){}showMode()};
 $("foe").onchange=()=>{if(MESH)preview()};$("paint").onchange=()=>{paint=$("paint").value};
 if(gl){buildWorld();preview();$("go").disabled=true;measureHz(()=>{$("go").disabled=false;startGraphics();last=performance.now();requestAnimationFrame(frame)})}
 </script>
