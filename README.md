@@ -1,12 +1,14 @@
 <div align="center">
 
-<img src="assets/banner.svg" width="100%" alt="Felon Strike: air, land, sea and trenches">
+<img src="assets/banner.svg" width="100%" alt="Felon Strike">
 
 ![HTML5](https://img.shields.io/badge/HTML5-one_file-D97757?style=for-the-badge&labelColor=141413) ![WebGL 2](https://img.shields.io/badge/WebGL-2-D97757?style=for-the-badge&labelColor=141413) ![Web Audio](https://img.shields.io/badge/Web-Audio-D97757?style=for-the-badge&labelColor=141413) ![Made by Valk](https://img.shields.io/badge/made_by-Valk-D97757?style=for-the-badge&labelColor=141413)
 
-**A 3D browser combat game where every model, texture and sound is made by the game's own code.**
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/natthaphongm/felon-strike?utm_source=readme&utm_medium=badge)
 
-[Preview](#-preview) · [Battles](#-battle-modes) · [Hangar](#-hangar) · [Garage](#-garage) · [Play](#-how-to-play) · [Controls](#-controls) · [Credits](#-credits)
+**A 3D browser combat and racing game where every model, texture and sound is made by the game's own code.**
+
+[Preview](#-preview) · [Battles](#-battle-modes) · [Hangar](#-hangar) · [Garage](#-garage) · [Fleet](#-fleet) · [Armory](#-armory) · [Racing](#-racing) · [Play](#-how-to-play) · [Controls](#-controls) · [Credits](#-credits)
 
 </div>
 
@@ -37,6 +39,7 @@
 | 🛡️ **Tank** | Your platoon of four against five enemy tanks in open country |
 | 🚢 **Warship** | Your battleship and one escort against three enemy battleships |
 | 🪖 **Trench** | Hold your line, throw back the charges and use up the enemy's reserves |
+| 🏁 **Race** | Three laps through a desert valley against five computer drivers |
 
 <p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
@@ -50,22 +53,60 @@
 | **F-22 Raptor** | Stealth, strongest thrust | AIM-9X / AIM-120 | 2 + 6 | 480 | 9 |
 | **F-35A Lightning II** | Small stealth jet, single engine | AIM-9X / AIM-120 | 2 + 4 | 180 | 9 |
 
+Choose which of the five you fly against, too.
+
 *These are in-game values for a fan-made game, not real-world specifications.*
 
 <p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
 ## 🚜 Garage
 
-| Tank | In game |
+| Tank | Nation | In game |
+|---|---|---|
+| Tiger I | German | 88 mm, heavy |
+| Tiger II | German | Long 88, heavy |
+| Panther | German | Long 75, medium |
+| Panzer IV | German | 75 mm, medium |
+| T-34/76 | Soviet | 76 mm, fast |
+| T-34/85 | Soviet | 85 mm, fast |
+| IS-2 | Soviet | 122 mm, heavy |
+| IS-3 | Soviet | 122 mm, pike nose |
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
+## 🚢 Fleet
+
+| Ship | Type | In game |
+|---|---|---|
+| **Iowa** | US battleship | The all-round baseline |
+| **Yamato** | Super battleship | Heaviest guns and armour, slow to turn and reload |
+| **Bismarck** | Twin turrets | Four twin turrets, quicker reload |
+| **Baltimore** | Heavy cruiser | Faster and nimbler, lighter guns and armour |
+| **Fletcher** | Destroyer | Fastest, rapid fire, thin armour |
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
+## 🔫 Armory
+
+| Key | Gun | Action | Magazine |
+|---|---|---|---|
+| `1` | M1 Garand | Semi-auto | 8 |
+| `2` | M4A1 | Full-auto | 30 |
+| `3` | AK-47 | Full-auto | 30 |
+| `4` | Thompson | SMG | 30 |
+| `5` | Kar98k | Bolt-action | 5 |
+
+<p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
+
+## 🏁 Racing
+
+| Track | Level |
 |---|---|
-| Tiger I | 88 mm, heavy |
-| Tiger II | Long 88, heavy |
-| Panther | Long 75, medium |
-| Panzer IV | 75 mm, medium |
-| T-34/76 | 76 mm, fast |
-| T-34/85 | 85 mm, fast |
-| IS-2 | 122 mm, heavy |
-| IS-3 | 122 mm, pike nose |
+| **Wide Canyon** | Easy, 3 laps |
+| **Dry River** | Medium, 3 laps |
+| **Devil's Pass** | Hard, 3 laps |
+
+Drive a **Humvee** (fast, slides) or a **tank** from the garage (heavy, shoves). Your best race time is saved in your browser.
 
 <p align="center"><img src="assets/divider.svg" width="100%" alt=""></p>
 
@@ -73,9 +114,12 @@
 
 | Setting | Choices |
 |---|---|
+| Handling (all but race) | **Arcade**: forgiving, easy to manoeuvre · **Realistic**: weight, inertia, stall, G limits |
 | Difficulty | Rookie, Veteran, Ace |
+| Fight (air) | 1 v 1 duel, Waves |
+| Enemy jet (air) | Any of the five jets |
 | Time | Golden hour, Clear day |
-| Graphics | Auto, Ultra, Performance |
+| Graphics | Auto (matches your screen, up to 120), Ultra, Performance |
 | Paint (air) | Factory grey camo, Strike orange, Pixel camo |
 | Steering (air) | Mouse aim + keys, Keys only |
 
@@ -86,8 +130,8 @@ Also in the game: flares, a missile camera, cobra turns, cockpit and chase views
 ## 🚀 How to play
 
 1. Download or clone this repository.
-2. Open `Felon_Strike_dogfight__2_.html` in a recent Chrome, Edge, Firefox or Safari.
-3. Pick a battle and start fighting.
+2. Open `index.html` in a recent Chrome, Edge, Firefox or Safari.
+3. Pick a mode and start playing.
 
 > Needs **WebGL 2** with hardware acceleration turned on.
 
@@ -152,13 +196,28 @@ Also in the game: flares, a missile camera, cobra turns, cockpit and chase views
 |---|---|
 | `W` `A` `S` `D` | Move |
 | Mouse | Look |
-| Left click | Fire |
+| Left click | Fire (hold on full-auto) |
+| `1` – `5` | Switch gun |
 | Right click (hold) | Aim down sights |
 | `R` | Reload |
 | `G` | Grenade |
 | `Space` + move | Climb out |
 | `Shift` | Sprint |
 | `C` | Toggle sights |
+
+</details>
+
+<details>
+<summary><b>🏁 Race</b></summary>
+
+| Key | Action |
+|---|---|
+| `W` `S` | Accelerate / brake |
+| `A` `D` / arrows | Steer (up / down arrows also drive) |
+| `Space` | Handbrake drift |
+| `Shift` / `F` | Boost |
+| `C` | Change view |
+| `R` | Back on track |
 
 </details>
 
