@@ -3,48 +3,78 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Felon Strike dogfight</title>
 <meta name="claude:search" content="A 3D war and racing game in the browser. Fly jet dogfights, fight tank, warship and trench battles, or race a Humvee for three laps through a desert valley against computer drivers. The valley has red cliffs, drifting volumetric dust fog, realistic materials, a course map and three courses from easy to hard. Air, tank, warship and trench battles offer Arcade or Realistic handling. Ten jets including the SR-72, runway landing with refuel and repair, several maps per mode, six kinds of weather, ocean waves and five quality modes. Single player.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
-/* layout: full-screen canvas, 2D HUD on top, one centred briefing panel */
+/* layout: full-screen canvas, 2D HUD on top, menu is a game screen: mode tabs, loadout left, mission right, deploy bar under the vehicle */
 :root{color-scheme:dark;--ink:#eef6fa;--dim:#9fbccd;--panel:rgba(8,22,34,.86);--line:rgba(150,200,225,.25);--hot:#ff7a2f;--hud:#7dffb2}
 html,body{height:100%;margin:0;overflow:hidden;background:#06141f;color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 [hidden]{display:none!important}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#menu{position:absolute;inset:0;display:flex;overflow:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
-#card{margin:auto;width:100%;max-width:620px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--hot);padding:20px 22px;box-sizing:border-box}
-h1{margin:0;font:800 italic 34px/1 "Arial Narrow","Segoe UI",sans-serif;letter-spacing:.04em;text-transform:uppercase}
-h1 b{color:var(--hot)}
-p{margin:6px 0 14px;color:var(--dim)}
-.opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:12px}
-label{display:flex;gap:6px;align-items:center;color:var(--dim)}
-select{background:#0d2536;color:var(--ink);border:1px solid var(--line);padding:4px 6px;font:inherit}
-button{font:700 15px/1 system-ui,sans-serif;background:var(--hot);color:#1a0c02;border:0;padding:13px 26px;cursor:pointer;text-transform:uppercase;letter-spacing:.08em}
-button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:focus-visible,select:focus-visible{outline:2px solid var(--hud);outline-offset:2px}
-#hangar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0 0}
-#hangar button{padding:8px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}
-#hangar b{display:block;font-size:14px}#hangar span{display:block;font:400 11px system-ui;color:var(--dim);margin-top:3px}
-#hangar button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}
-#armory{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0 0}#armory[hidden]{display:none}@media (max-width:520px){#armory{grid-template-columns:repeat(3,1fr)}}
-#armory button{padding:8px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}
-#armory b{display:block;font-size:12px}#armory span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
-#armory button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}
-.pick{display:grid;gap:4px;margin:12px 0 0}#feel{grid-template-columns:1fr 1fr}#feel button{border-width:2px}#feel b{font-size:15px;text-transform:uppercase;letter-spacing:.06em}.pick[hidden]{display:none}#ride{grid-template-columns:1fr 1fr}#track{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}#maps{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}#fleet{grid-template-columns:repeat(5,1fr)}
-.pick button{padding:8px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}.pick b{display:block;font-size:12px}.pick span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
-.pick button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}@media (max-width:520px){#fleet{grid-template-columns:repeat(3,1fr)}#modes button{font-size:11px;letter-spacing:0}}
-#garage{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 0}#garage[hidden]{display:none}
-#garage button{padding:7px 2px;background:transparent;color:var(--ink);border:1px solid var(--line);letter-spacing:0;text-transform:none;min-width:0}
-#garage b{display:block;font-size:13px}#garage span{display:block;font:400 10px system-ui;color:var(--dim);margin-top:2px}
-#garage button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,122,47,.22)}
-@media (min-width:901px){#menu.hangar #card{margin:auto auto auto 0;max-width:470px}}
-@media (max-width:900px){#menu.hangar{padding-top:42vh}#menu.hangar #card{margin:0 auto auto}}
-#modes{display:grid;grid-template-columns:repeat(5,1fr);margin-top:12px;border:1px solid var(--line)}
-#modes button{background:transparent;color:var(--dim);padding:10px 2px;font-size:13px;letter-spacing:.06em;min-width:0}
-#modes button[aria-pressed="true"]{background:var(--hot);color:#1a0c02}
-@media (max-width:520px){#modes button{font-size:10px;letter-spacing:0}}
+#menu{--acc:#ff7a2f;--acc2:#ffb067;--glass:rgba(6,17,27,.74);--edge:rgba(160,205,230,.16);position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;background:linear-gradient(180deg,rgba(2,8,14,.72),rgba(2,8,14,0) 22%,rgba(2,8,14,0) 66%,rgba(2,8,14,.8));font-family:"Chakra Petch","Segoe UI",system-ui,sans-serif}
+#menu:not(.hangar){background:rgba(3,10,18,.62);backdrop-filter:blur(5px)}
+#card{box-sizing:border-box;height:100%;min-height:520px;display:grid;gap:12px 16px;padding:12px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));grid-template-columns:322px minmax(0,1fr) 322px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top top" "left . right" "left brief right"}
+button{font:600 14px/1.1 "Chakra Petch","Segoe UI",system-ui,sans-serif;color:var(--ink);background:rgba(20,44,62,.55);border:1px solid var(--edge);padding:11px 16px;cursor:pointer;letter-spacing:.04em;transition:background .12s,border-color .12s,transform .12s}
+button:hover{border-color:rgba(255,160,90,.7);background:rgba(36,66,88,.75)}button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--hud);outline-offset:2px}
+h1{margin:0;font:700 italic 30px/.95 "Chakra Petch","Arial Narrow",sans-serif;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+h1 b{color:var(--acc)}h1 small{display:block;font:500 10px/1 "Chakra Petch",sans-serif;font-style:normal;letter-spacing:.42em;color:var(--dim);margin-top:6px}
+#top{grid-area:top;display:flex;align-items:center;gap:16px;justify-content:space-between}
+#modes{display:flex;gap:4px}
+#modes button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:92px;padding:8px 10px 7px;background:var(--glass);text-transform:uppercase;font-size:12px;letter-spacing:.14em;color:var(--dim);border-bottom:3px solid transparent}
+#modes svg{width:30px;height:18px;fill:currentColor}
+#modes button[aria-pressed="true"]{color:#fff;background:linear-gradient(180deg,rgba(255,122,47,.06),rgba(255,122,47,.42));border-color:rgba(255,150,80,.55);border-bottom-color:var(--acc)}
+.tools{display:flex;gap:6px}.tools button{background:var(--glass);padding:9px 13px;font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+.panel{align-self:start;max-height:100%;min-height:0;overflow:auto;background:var(--glass);border:1px solid var(--edge);padding:4px 12px 14px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:rgba(160,205,230,.3) transparent;backdrop-filter:blur(8px)}
+#left{grid-area:left}#right{grid-area:right}
+h3.sec{margin:9px 0 5px;font:600 11px/1 "Chakra Petch",sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--acc2);display:flex;align-items:center;gap:8px}
+h3.sec::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,rgba(255,160,90,.45),transparent)}
+#hangar,#garage,#armory,#fleet,#ride,#maps,#track{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#hangar button,#garage button,#armory button,#fleet button,#ride button,#maps button,#track button{position:relative;min-width:0;padding:0 0 8px;overflow:hidden;text-align:left;letter-spacing:0;background:linear-gradient(180deg,rgba(28,58,80,.5),rgba(10,24,36,.7))}
+.pick button b,#hangar b,#garage b,#armory b{display:block;font-size:13px;font-weight:700;padding:7px 8px 0}
+.pick button span,#hangar span,#garage span,#armory span{display:block;font:400 10.5px/1.25 "Segoe UI",system-ui,sans-serif;color:var(--dim);padding:2px 8px 0}
+button i.thumb{display:block;height:54px;background:center/contain no-repeat;margin:5px 5px 0}
+#maps button i.thumb,#track button i.thumb{height:46px;margin:0;background-size:cover}
+#armory button,#ride button{padding-top:4px}
+#menu button[aria-pressed="true"]:not(#modes button){border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:linear-gradient(180deg,rgba(255,122,47,.34),rgba(80,34,12,.55))}
+.pick[hidden],#hangar[hidden],#garage[hidden],#armory[hidden]{display:none!important}
+.chips{display:grid;gap:3px;grid-template-columns:repeat(3,1fr)}
+.chips button{padding:8px 2px;font-size:12px;min-width:0;letter-spacing:0}
+#c-skill{grid-template-columns:repeat(6,1fr)}#c-spawn{grid-template-columns:repeat(4,1fr)}#c-spawn button:first-child{grid-column:span 2}#c-tod{grid-template-columns:repeat(5,1fr)}#c-tod button{font-size:11px}
+.note{font:400 11px "Segoe UI",system-ui,sans-serif;color:var(--dim);margin:5px 0 0}
+#feel{display:grid;grid-template-columns:1fr 1fr;gap:6px}#feel button{padding:9px 8px;text-align:left}#feel b{display:block;text-transform:uppercase;font-size:13px}#feel span{display:block;font:400 10.5px/1.25 "Segoe UI",system-ui,sans-serif;color:var(--dim);margin-top:3px}
+details{margin-top:14px;border-top:1px solid var(--edge)}summary{cursor:pointer;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);padding:10px 0 4px}
+.field{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--dim);font-size:12px;margin-top:8px}
+select{background:#0d2536;color:var(--ink);border:1px solid var(--edge);padding:6px 6px;font:500 12px "Chakra Petch","Segoe UI",sans-serif;width:180px;max-width:66%}
+select.sr{display:none}
+#brief{grid-area:brief;align-self:end;justify-self:center;width:100%;max-width:560px;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.85)}
+#vname{font:700 italic 34px/1 "Chakra Petch","Arial Narrow",sans-serif;text-transform:uppercase;text-wrap:balance}
+#msg{margin:5px auto 0;max-width:52ch;color:#d3e5ef;font:400 13px/1.4 "Segoe UI",system-ui,sans-serif}
+#stats{display:flex;justify-content:center;gap:18px;margin-top:10px}
+#stats div{width:104px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+#stats u{display:block;height:5px;margin-top:5px;background:rgba(255,255,255,.18);text-decoration:none}#stats u i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#ffd08a)}
+.actions{display:flex;justify-content:center;gap:10px;margin-top:14px;text-shadow:none}
+.actions button{text-transform:uppercase;letter-spacing:.14em}
+#go{font:700 italic 22px/1 "Chakra Petch",sans-serif;color:#1c0c01;background:linear-gradient(180deg,#ffa255,#ff6a1a);border:0;padding:17px 62px;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);text-transform:uppercase;letter-spacing:.12em}
+#go:hover{background:linear-gradient(180deg,#ffb775,#ff7d33)}#go:disabled{filter:grayscale(.8);cursor:wait}
+#gpu{font:400 10.5px/1.3 "Segoe UI",system-ui,sans-serif;color:var(--dim);margin:9px auto 0;max-width:60ch}#gpu.bad{color:#ffd2c8;background:rgba(138,31,20,.8);border-left:3px solid #ff6a4a;padding:7px 10px;text-align:left}
+#menu:not(.hangar) #card{grid-template-columns:minmax(0,1fr) 322px;grid-template-areas:"top top" ". right" "brief right"}
+#menu:not(.hangar) :is(#left,#modes,.setup,#stats),#menu.hangar #quit{display:none!important}
+#keysBox{position:absolute;inset:0;overflow:auto;background:rgba(3,10,18,.98);z-index:3;display:flex;padding:24px 16px}#keysBox>div{margin:auto;width:100%;max-width:640px;text-align:center}
+#keysBox h2{font:700 italic 28px/1 "Chakra Petch",sans-serif;text-transform:uppercase;margin:0 0 10px}#keysBox table{text-align:left;margin-bottom:22px}
+@media (max-width:1180px){#card{grid-template-columns:276px minmax(0,1fr) 276px;gap:10px}#modes button{min-width:62px;padding:7px 6px;letter-spacing:.06em;font-size:11px}h1{font-size:23px}h1 small{display:none}#go{padding:15px 34px;font-size:19px}#vname{font-size:27px}#stats{gap:10px}#stats div{width:80px}#c-tod button{font-size:10px}}
+@media (max-width:999px){
+ #card,#menu:not(.hangar) #card{display:flex;flex-direction:column;height:auto;min-height:100%;padding-bottom:96px}
+ #top{flex-wrap:wrap;row-gap:8px}#modes{order:3;width:100%}#modes button{flex:1;min-width:0;font-size:10px;letter-spacing:.04em;padding:6px 1px}
+ #brief{order:1;margin-top:30vh}#menu:not(.hangar) #brief{margin-top:8vh}#left{order:2}#right{order:3}.panel{overflow:visible;align-self:stretch;max-height:none}
+ .actions{position:fixed;left:0;right:0;bottom:0;z-index:2;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(2,8,14,.95) 40%)}
+ #go{flex:1;max-width:420px;padding:16px 20px}#vname{font-size:28px}}
+#hangar{align-content:start}#armory,#ride{grid-template-columns:1fr 1fr}
+#menu:not(.hangar) #resume{order:2;font:700 italic 22px/1 "Chakra Petch",sans-serif;color:#1c0c01;background:linear-gradient(180deg,#ffa255,#ff6a1a);border:0;padding:17px 52px;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%)}
+#menu:not(.hangar) #resume:not([hidden])~#go{order:1;font:600 14px/1.1 "Chakra Petch",sans-serif;font-style:normal;color:var(--ink);background:rgba(20,44,62,.8);border:1px solid var(--edge);clip-path:none;padding:11px 18px}
+@media (max-width:999px) and (max-height:500px){#brief{margin-top:2vh}#vname{font-size:22px}#msg{display:none}}
 #roll{position:absolute;inset:0;overflow:auto;background:rgba(3,10,18,.93);text-align:center;padding:40px 16px;z-index:3}
 #roll h2{font:800 italic 40px/1 "Arial Narrow","Segoe UI",sans-serif;text-transform:uppercase;margin:0 0 30px}#roll h2 b{color:var(--hot)}
 #roll h3{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--hot);margin:22px 0 4px}#roll p{margin:0 auto;max-width:44ch;color:var(--ink);font-size:17px}#roll button{margin-top:34px}
-#gpu{font-size:13px;margin:0 0 12px}#gpu.bad{color:#fff;background:#8a1f14;border-left:4px solid #ff6a4a;padding:10px 12px}
 table{border-collapse:collapse;width:100%;margin-top:14px;font-size:13px}
 td{padding:2px 8px 2px 0;border-bottom:1px solid var(--line);color:var(--dim)}
 td:nth-child(odd){color:var(--ink);font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
@@ -69,29 +99,52 @@ td:nth-child(odd){color:var(--ink);font-family:ui-monospace,Consolas,monospace;w
   <div class="tb" data-k="KeyZ" style="left:164px;bottom:20px">THR −</div>
 </div>
 <div id="menu"><div id="card">
-  <h1>Felon <b>Strike</b></h1>
-  <div id="modes" role="group" aria-label="Choose a battle"><button type="button" data-m="air">Air</button><button type="button" data-m="tank">Tank</button><button type="button" data-m="ship">Warship</button><button type="button" data-m="trench">Trench</button><button type="button" data-m="race">Race</button></div>
-  <div id="feel" class="feelonly pick" role="group" aria-label="Handling"><button type="button" data-id="arcade"><b>Arcade</b><span>Forgiving, easy to manoeuvre</span></button><button type="button" data-id="real"><b>Realistic</b><span>Weight, inertia, stall, G limits</span></button></div>
-  <div id="hangar" class="air" role="group" aria-label="Choose your aircraft"></div>
-  <div id="ride" class="raceonly pick" role="group" aria-label="Choose your vehicle" hidden></div>
-  <div id="track" class="raceonly pick" role="group" aria-label="Choose a track" hidden></div>
-  <div id="maps" class="pick" role="group" aria-label="Choose a map"></div>
-  <div id="fleet" class="shiponly pick" role="group" aria-label="Choose your warship" hidden></div>
-  <div id="garage" class="tankonly" role="group" aria-label="Choose your tank" hidden></div>
-  <div id="armory" class="trenchonly" role="group" aria-label="Choose your gun" hidden></div>
-  <p id="msg"></p>
-  <p id="gpu" role="status"></p>
-  <div class="opts">
-    <label>Difficulty <select id="skill"><option value="0">1 · Recruit</option><option value="1">2 · Rookie</option><option value="2" selected>3 · Veteran</option><option value="3">4 · Ace</option><option value="4">5 · Elite</option><option value="5">6 · Legend</option></select></label>
-    <label class="air">Fight <select id="mode"><option value="duel">1 v 1 duel</option><option value="waves">Waves (1, 2, 3 …)</option></select></label>
-    <label>Time <select id="tod"><option value="dawn">Misty dawn</option><option value="day">Clear day</option><option value="sunset" selected>Golden hour</option><option value="dusk">Dusk</option><option value="night">Moonlit night</option></select></label>
-    <label>Weather <select id="wx"><option value="clear" selected>Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option><option value="fog">Thick fog</option></select></label>
-    <label class="air">Enemy jet <select id="foe"></select></label>
-    <label class="paintable">Paint <select id="paint"><option value="2">Factory</option><option value="0">Strike orange</option><option value="1">Pixel grey</option><option value="desert">Desert sand</option><option value="arctic">Arctic white</option><option value="forest">Forest camo</option><option value="ocean">Ocean splinter</option><option value="crimson">Crimson ace</option><option value="midnight">Midnight black</option><option value="gold">Gold chrome</option><option value="purple">Violet fade</option></select></label>
-    <label>Graphics <select id="gfx"><option value="auto">Auto (matches your screen, up to 120)</option><option value="potato">Potato</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="extreme">Extreme</option></select></label>
-    <label class="air">Steering <select id="steer"><option value="mouse">Mouse aim + keys</option><option value="keys">Keys only</option></select></label>
-  </div>
-  <button id="go">Take off</button> <button id="resume" class="alt" hidden>Resume</button> <button id="credits" class="alt">Credits</button>
+  <header id="top">
+    <h1>Felon <b>Strike</b><small>COMBAT &amp; RACING</small></h1>
+    <div id="modes" role="group" aria-label="Choose a battle"><button type="button" data-m="air"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M29 9l-9-1.6L14 1h-3l3 6.4-6 .2L5 4H3l1.5 5L3 14h2l3-3.6 6 .2-3 6.4h3l6-6.4z"/></svg><span>Air</span></button><button type="button" data-m="tank"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M10 4h8l2 4h-12zM19 5h11v1.6H19.6zM2 9h25l-3 6H5zM6 12a1.6 1.6 0 100 .1zm6 0a1.6 1.6 0 100 .1zm6 0a1.6 1.6 0 100 .1z"/></svg><span>Tank</span></button><button type="button" data-m="ship"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M1 11h28l-4 5H5zM7 8h16v2.4H7zM11 4h7v3.4h-7zM14 0h1.5v4H14zM2 7.4h5V9H2zM23 7.4h6V9h-6z"/></svg><span>Warship</span></button><button type="button" data-m="trench"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M9 8a6 6 0 0112 0l2 1.4H7zM11 11h8v3a4 4 0 01-8 0zM1 16h28v2H1z"/></svg><span>Trench</span></button><button type="button" data-m="race"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M4 1h1.8v17H4zM7 2h6v4H7zm12 0h6v4h-6zM13 6h6v4h-6zM7 10h6v4H7zm12 0h6v4h-6z"/></svg><span>Race</span></button></div>
+    <div class="tools"><button type="button" id="howto">Controls</button><button type="button" id="credits">Credits</button></div>
+  </header>
+  <section id="left" class="panel" aria-label="Loadout">
+    <h3 class="sec" id="pickTitle">Aircraft</h3>
+    <div id="hangar" class="air" role="group" aria-label="Choose your aircraft"></div>
+    <div id="ride" class="raceonly pick" role="group" aria-label="Choose your vehicle" hidden></div>
+    <div id="fleet" class="shiponly pick" role="group" aria-label="Choose your warship" hidden></div>
+    <div id="garage" class="tankonly" role="group" aria-label="Choose your tank" hidden></div>
+    <div id="armory" class="trenchonly" role="group" aria-label="Choose your gun" hidden></div>
+  </section>
+  <section id="right" class="panel" aria-label="Mission">
+    <div class="setup"><h3 class="sec" id="mapTitle">Battlefield</h3>
+      <div id="maps" class="pick" role="group" aria-label="Choose a map"></div>
+      <div id="track" class="raceonly pick" role="group" aria-label="Choose a track" hidden></div>
+      <div class="feelonly"><h3 class="sec">Handling</h3><div id="feel" role="group" aria-label="Handling"><button type="button" data-id="arcade"><b>Arcade</b><span>Forgiving, easy to manoeuvre</span></button><button type="button" data-id="real"><b>Realistic</b><span>Weight, stall, G limits</span></button></div></div>
+    </div>
+    <div class="air"><h3 class="sec">Start from</h3><div class="chips" id="c-spawn" role="group" aria-label="Starting height"></div></div>
+    <select class="sr" id="spawn" aria-hidden="true" tabindex="-1"><option value="0">Runway</option><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="3000">3 km</option><option value="4000">4 km</option><option value="5000">5 km</option></select>
+    <h3 class="sec">Weather</h3><div class="chips" id="c-wx" role="group" aria-label="Weather"></div>
+    <h3 class="sec">Time of day</h3><div class="chips" id="c-tod" role="group" aria-label="Time of day"></div>
+    <h3 class="sec">Enemy level</h3><div class="chips" id="c-skill" role="group" aria-label="Enemy level"></div><p class="note" id="skillName"></p>
+    <h3 class="sec">Graphics quality</h3><div class="chips" id="c-gfx" role="group" aria-label="Graphics quality"></div>
+    <select class="sr" id="skill" aria-hidden="true" tabindex="-1"><option value="0">1 · Recruit</option><option value="1">2 · Rookie</option><option value="2" selected>3 · Veteran</option><option value="3">4 · Ace</option><option value="4">5 · Elite</option><option value="5">6 · Legend</option></select>
+    <select class="sr" id="tod" aria-hidden="true" tabindex="-1"><option value="dawn">Dawn</option><option value="day">Day</option><option value="sunset" selected>Golden</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+    <select class="sr" id="wx" aria-hidden="true" tabindex="-1"><option value="clear" selected>Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Storm</option><option value="snow">Snow</option><option value="fog">Fog</option></select>
+    <select class="sr" id="gfx" aria-hidden="true" tabindex="-1"><option value="auto">Auto</option><option value="potato">Potato</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="extreme">Extreme</option></select>
+    <details id="more"><summary>More options</summary>
+      <label class="field air">Fight <select id="mode"><option value="duel">1 v 1 duel</option><option value="waves">Waves (1, 2, 3 …)</option></select></label>
+      <label class="field air">Enemy jet <select id="foe"></select></label>
+      <label class="field paintable">Paint <select id="paint"><option value="2">Factory</option><option value="0">Strike orange</option><option value="1">Pixel grey</option><option value="desert">Desert sand</option><option value="arctic">Arctic white</option><option value="forest">Forest camo</option><option value="ocean">Ocean splinter</option><option value="crimson">Crimson ace</option><option value="midnight">Midnight black</option><option value="gold">Gold chrome</option><option value="purple">Violet fade</option></select></label>
+      <label class="field air">Steering <select id="steer"><option value="mouse">Mouse aim + keys</option><option value="keys">Keys only</option></select></label>
+    </details>
+  </section>
+  <footer id="brief">
+    <div id="vname"></div>
+    <p id="msg"></p>
+    <div id="stats"></div>
+    <div class="actions"><button type="button" id="quit">Main menu</button><button type="button" id="resume" hidden>Resume</button><button type="button" id="go">Take off</button></div>
+    <p id="gpu" role="status"></p>
+  </footer>
+</div></div>
+<div id="keysBox" hidden role="dialog" aria-label="Controls"><div>
+  <h2>Controls</h2>
   <table id="keys">
     <tr><td>Mouse</td><td>point where you want to fly</td><td>Left click / Space</td><td>cannon</td></tr>
     <tr><td>S / W</td><td>pull up / push down</td><td>Right click / F</td><td>fire missile (after LOCK)</td></tr>
@@ -103,6 +156,7 @@ td:nth-child(odd){color:var(--ink);font-family:ui-monospace,Consolas,monospace;w
     <tr><td>G</td><td>landing gear: touch down on the runway to refuel and repair</td><td>L</td><td>auto-land</td></tr>
     <tr><td>Arrows</td><td>also pitch and roll</td><td>Esc / P</td><td>pause</td></tr>
   </table>
+  <button type="button" id="keysClose">Back</button>
 </div></div>
 <div id="roll" hidden role="dialog" aria-label="Credits"><div>
   <h2>Felon <b>Strike</b></h2>
@@ -620,7 +674,7 @@ function Mesh(){const d=[];
   tube(path,r,col,m=0,seg=6){for(let k=0;k<path.length-1;k++){const a=path[k],b=path[k+1],t=norm(sub(b,a)),u=norm(cross(t,Math.abs(t[1])>.9?[1,0,0]:[0,1,0])),w=cross(t,u);
       for(let i=0;i<seg;i++){const A=i/seg*6.2832,B=(i+1)/seg*6.2832,na=add(mul(u,Math.cos(A)),mul(w,Math.sin(A))),nb=add(mul(u,Math.cos(B)),mul(w,Math.sin(B)));
         M.tri(add(a,mul(na,r)),add(a,mul(nb,r)),add(b,mul(nb,r)),col,m,na,nb,nb);M.tri(add(a,mul(na,r)),add(b,mul(nb,r)),add(b,mul(na,r)),col,m,na,nb,na)}}},
-  done(){const a=new Float32Array(d);return{b:buf(a),n:a.length/10}}};
+  done(){const a=new Float32Array(d);return Mesh.keep?{b:buf(a),n:a.length/10,v:a}:{b:buf(a),n:a.length/10}}};
   return M}
 let PROG=null;
 let COLLECT=null;
@@ -1417,9 +1471,11 @@ function rollOut(P,dt){const i=P.in,T=P.T;if(P.autoStop&&(P.gs<1||i.thr>.3))P.au
   if(P.ground&&P.gs<2){P.serv+=dt;P.fuel=Math.min(T.fuel,P.fuel+T.fuel*dt/7);P.hp=Math.min(100,P.hp+13*dt);if(P.serv>3){P.ammo=T.ammo;P.am=[...T.am];P.flares=30}}
   else if(P.gs>8)P.serv=0}
 /* ---------- game flow ---------- */
-function reset(){const p=[0,190,450];player=Plane(craft,p,[-.01,0,-1]);player.in.thr=.85;
+/* where an air battle begins: parked on the runway, or airborne at the chosen height (never inside a hill) */
+function reset(show){const at=show?"600":$("spawn").value,deck=at==="0",alt=+at||600,p=[0,Math.max(alt,ground(0,450)+250),450];player=Plane(craft,p,[-.01,0,-1]);player.in.thr=.85;
+  if(deck){const P=player;Object.assign(P,{pos:[ATOLL.x-390,DECK+WHEELS,ATOLL.z+rwyV(-390)],q:qbasis(RWY,[0,1,0]),vel:[0,0,0],gear:true,ground:true,gs:0,yawG:yawOf(RWY),serv:4,fuel:P.T.fuel,eng:0,abk:0,mach:0});P.in.thr=0}
   bullets=[];missiles=[];trails=[];flares=[];parts=[];S.time=0;S.kills=0;S.wave=1;S.over=false;S.endT=0;S.pad=false;S.shake=0;S.flash=0;S.mc=null;
-  aim=fwdOf(player);aimActive=false;enemies=[newEnemy(0)];target=enemies[0]||null;cam.pos=null;say("BANDIT AHEAD — FIGHT'S ON",3)}
+  aim=fwdOf(player);aimActive=false;enemies=[newEnemy(0)];target=enemies[0]||null;cam.pos=null;say(deck?(arcade?"ON THE RUNWAY — HOLD SHIFT TO TAKE OFF":"ON THE RUNWAY — HOLD SHIFT, THEN PULL BACK WITH S"):"BANDIT AHEAD — FIGHT'S ON",deck?6:3)}
 function readOptions(){skill=+$("skill").value;mode=$("mode").value;paint=$("paint").value;foe=$("foe").value}
 function start(){readOptions();mouseMode=$("steer").value==="mouse";S.view=S.view||0;
   sfx.init();if(!MESH)buildWorld();applyMap();if(battle==="air"){buildJets();reset();cam.near=2.5;}else{S.over=false;groundSetup()}S.running=true;S.hadLock=false;$("menu").classList.remove("hangar");resume();document.activeElement.blur()}
@@ -1427,14 +1483,14 @@ function start(){readOptions();mouseMode=$("steer").value==="mouse";S.view=S.vie
 function preview(){readOptions();applyMap();S.running=false;S.paused=false;S.over=false;S.mc=null;sfx.update(false);
   $("menu").classList.add("hangar");$("resume").hidden=true;$("go").textContent=battle==="air"?"Take off":battle==="race"?"Start race":"Deploy";showMode();
   if(battle!=="air"){groundSetup();$("msg").textContent=INFO[battle];return}
-  cam.near=2.5;buildJets();reset();enemies=[];target=null;S.msg="";S.msgT=0;player.eng=1;player.abk=AIR[craft].wet>AIR[craft].dry?1:0;player.in.thr=1;player.ribbon=null;
+  cam.near=2.5;buildJets();reset(true);enemies=[];target=null;S.msg="";S.msgT=0;player.eng=1;player.abk=AIR[craft].wet>AIR[craft].dry?1:0;player.in.thr=1;player.ribbon=null;
   $("menu").classList.add("hangar");$("resume").hidden=true;$("go").textContent="Take off";$("msg").textContent=AIR[craft].name+" "+AIR[craft].tag+" — "+AIR[craft].info+".";
   for(const b of $("hangar").children)b.setAttribute("aria-pressed",b.dataset.id===craft)}
 let orbit=2.5;
-function showcase(dt){S.time+=dt;orbit+=dt*.22;const wide=innerWidth>900,P=player;
+function showcase(dt){S.time+=dt;orbit+=dt*.22;const wide=innerWidth>=1000,P=player;
   const L=P.T.len||1,off=[Math.sin(orbit)*22*L,(8+Math.sin(orbit*.7)*5)*L,Math.cos(orbit)*22*L],p=add(P.pos,off),fwd=norm(mul(off,-1)),right=norm(cross(fwd,[0,1,0]));
-  cam.pos=cam.eye=p;cam.q=qbasis(norm(sub(add(P.pos,add(mul(right,wide?-6.5:0),[0,wide?0:-8,0])),p)),[0,1,0]);cam.fov=(innerHeight>innerWidth?75:48)*Math.PI/180}
-function pause(){if(!S.running||S.paused)return;S.paused=true;$("menu").hidden=false;$("resume").hidden=S.over;$("touch").hidden=true;$("go").textContent=S.over?(battle==="air"?"Fly again":"Play again"):"Restart";if(!S.over)$("msg").textContent="Paused.";sfx.update(false);if(locked())document.exitPointerLock()}
+  cam.pos=cam.eye=p;cam.q=qbasis(norm(sub(add(P.pos,[0,wide?-4.2:-3,0]),p)),[0,1,0]);cam.fov=(innerHeight>innerWidth?75:48)*Math.PI/180}
+function pause(){if(!S.running||S.paused)return;S.paused=true;$("menu").hidden=false;$("resume").hidden=S.over;$("touch").hidden=true;$("go").textContent=S.over?(battle==="air"?"Fly again":"Play again"):"Restart";if(!S.over)$("msg").textContent="Your battle is waiting.";queueMicrotask(syncMenu);sfx.update(false);if(locked())document.exitPointerLock()}
 function resume(){S.paused=false;$("menu").hidden=true;$("touch").hidden=!matchMedia("(pointer:coarse)").matches;mouseMode=$("steer").value==="mouse";
   skill=+$("skill").value;paint=$("paint").value;setTime($("tod").value);ftSum=ftN=0;S.hadLock=false;sfx.init();lockMouse();last=performance.now()}
 $("go").onclick=start;$("resume").onclick=resume;
@@ -2454,10 +2510,10 @@ function gCamera(dt){if(battle==="race")return raceCamera(dt);const h=GD.hero,d=
     cam.q=qbasis(d,[0,1,0])}
   cam.eye=S.shake>.01?add(cam.pos,qrot(cam.q,[rnd(-1,1)*S.shake*.12,rnd(-1,1)*S.shake*.12,0])):cam.pos}
 let gOrbit=.7;
-function gShowcase(dt){S.time+=dt;gOrbit+=dt*.18;const h=GD.hero,wide=innerWidth>900,ship=battle==="ship",tr=battle==="trench";cam.near=tr?.12:1;
+function gShowcase(dt){S.time+=dt;gOrbit+=dt*.18;const h=GD.hero,wide=innerWidth>=1000,ship=battle==="ship",tr=battle==="trench";cam.near=tr?.12:1;
   if(battle==="race")cam.near=.5;const R=ship?220*Math.max(shipOf(h).len,.7):tr?10:battle==="race"?13:15,off=[Math.sin(gOrbit)*R,ship?58:tr?5:6,Math.cos(gOrbit)*R],c=add(h.pos,[0,ship?8:tr?.5:1.5,0]),p=add(c,off),f=norm(mul(off,-1)),right=norm(cross(f,[0,1,0]));
   if(!tr)p[1]=Math.max(p[1],(battle==="race"?raceH(GD.race.T,p[0]-RC.x,p[2]-RC.z):surface(p[0],p[2]))+3);
-  cam.pos=cam.eye=p;cam.q=qbasis(norm(sub(add(c,add(mul(right,wide?-R*.3:0),[0,wide?0:-R*.3,0])),p)),[0,1,0]);cam.fov=(innerHeight>innerWidth?75:50)*Math.PI/180}
+  cam.pos=cam.eye=p;cam.q=qbasis(norm(sub(add(c,[0,wide?(tr?-R*.09:ship?-R*.1:-R*.16):-R*.12,0]),p)),[0,1,0]);cam.fov=(innerHeight>innerWidth?75:50)*Math.PI/180}
 function gSound(on){const s=sfx;if(!s.ctx)return;const t=s.ctx.currentTime,h=GD.hero;s.og.gain.setTargetAtTime(0,t,.02);
   const v=battle==="race"?.08+Math.abs(h.spd)*.004:battle==="trench"?.012:h.alive?.07+Math.abs(h.spd)*.004:0;s.eg.gain.setTargetAtTime(on?v:0,t,.1);s.lp.frequency.setTargetAtTime(battle==="race"?(h.ride==="tank"?150:260)+Math.abs(h.spd)*(h.ride==="tank"?14:26):battle==="ship"?170:battle==="tank"?150+Math.abs(h.spd)*14:700,t,.1)}
 
@@ -3060,7 +3116,7 @@ const HELP={race:[["W / S","accelerate / brake"],["A / D","steer"],["Space","han
   ship:[["W / S","engine telegraph"],["A / D","rudder"],["Mouse","aim the guns"],["Left click / Space","fire salvo"],["F / right click","torpedoes"],["C","gun sight"],["Arrows","also aim"],["Esc / P","pause"]],
   trench:[["W A S D","move"],["Mouse","look"],["Left click","fire (hold on full-auto)"],["1 – 5","switch gun"],["Right click (hold)","aim down sights"],["R","reload"],["G","grenade"],["Space + move","climb out"],["Shift","sprint"],["C","toggle sights"],["Esc / P","pause"]]};
 const AIRHELP=$("keys").innerHTML;
-function showMode(){mapButtons();for(const e of document.querySelectorAll(".paintable"))e.hidden=battle==="trench";for(const e of document.querySelectorAll(".feelonly"))e.hidden=battle==="race";for(const b of $("feel").children)b.setAttribute("aria-pressed",(b.dataset.id==="arcade")===arcade);for(const b of $("modes").children)b.setAttribute("aria-pressed",b.dataset.m===battle);for(const e of document.querySelectorAll(".air"))e.hidden=battle!=="air";for(const e of document.querySelectorAll(".tankonly"))e.hidden=!(battle==="tank"||battle==="race"&&myRide==="tank");for(const e of document.querySelectorAll(".shiponly"))e.hidden=battle!=="ship";for(const e of document.querySelectorAll(".raceonly"))e.hidden=battle!=="race";for(const[id,v]of[["fleet",myShip],["ride",myRide],["track",myTrack]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.id===v);for(const b of $("garage").children)b.setAttribute("aria-pressed",b.dataset.id===myTank);for(const e of document.querySelectorAll(".trenchonly"))e.hidden=battle!=="trench";for(const b of $("armory").children)b.setAttribute("aria-pressed",b.dataset.id===myGun);
+function showMode(){mapButtons();queueMicrotask(syncMenu);for(const e of document.querySelectorAll(".paintable"))e.hidden=battle==="trench";for(const e of document.querySelectorAll(".feelonly"))e.hidden=battle==="race";for(const b of $("feel").children)b.setAttribute("aria-pressed",(b.dataset.id==="arcade")===arcade);for(const b of $("modes").children)b.setAttribute("aria-pressed",b.dataset.m===battle);for(const e of document.querySelectorAll(".air"))e.hidden=battle!=="air";for(const e of document.querySelectorAll(".tankonly"))e.hidden=!(battle==="tank"||battle==="race"&&myRide==="tank");for(const e of document.querySelectorAll(".shiponly"))e.hidden=battle!=="ship";for(const e of document.querySelectorAll(".raceonly"))e.hidden=battle!=="race";for(const[id,v]of[["fleet",myShip],["ride",myRide],["track",myTrack]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.id===v);for(const b of $("garage").children)b.setAttribute("aria-pressed",b.dataset.id===myTank);for(const e of document.querySelectorAll(".trenchonly"))e.hidden=battle!=="trench";for(const b of $("armory").children)b.setAttribute("aria-pressed",b.dataset.id===myGun);
   $("keys").innerHTML=battle==="air"?AIRHELP:HELP[battle].reduce((o,[k,v],i)=>o+(i%2?"":"<tr>")+`<td>${k}</td><td>${v}</td>`+(i%2?"</tr>":""),"");
   const T={air:["GUN","MSL"],tank:["CANNON","MG"],ship:["GUNS","TORP"],trench:["FIRE","NADE"],race:["DRIFT","BOOST"]}[battle],B=document.querySelectorAll(".tb");
   for(const b of B){const k=b.dataset.k;b.hidden=battle!=="air"&&!["Space","KeyF","KeyC"].includes(k);if(k==="Space")b.textContent=T[0];if(k==="KeyF")b.textContent=T[1]}}
@@ -3126,6 +3182,56 @@ for(const b of document.querySelectorAll(".tb")){const k=b.dataset.k,down=b.onpo
   b.onpointerup=b.onpointercancel=e=>{if(battle!=="air"){mouseDown[0]=false;keys.KeyF=false}up(e)}}
 $("credits").onclick=()=>{$("roll").hidden=false;$("rollClose").focus()};$("rollClose").onclick=()=>{$("roll").hidden=true};
 
+/* ---------- menu dressing: chips, map art, vehicle portraits, stat bars ---------- */
+const CHIPS=["wx","tod","skill","gfx","spawn"];
+for(const id of CHIPS){const sel=$(id);for(const o of sel.options){const b=document.createElement("button");b.type="button";b.dataset.v=o.value;b.textContent=id==="skill"?+o.value+1:o.textContent;
+  b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event("change"));syncMenu()};$("c-"+id).appendChild(b)}}
+/* a small painted postcard for every map and course */
+function postcard(id){const P={coast:["#f7a06a","#5b6fb5","#6d5a7c","#17607a","#e6cf95"],green:["#bfe0f5","#5c94d6","#5f8a68","#3f7a34","#2c5a24"],alpine:["#cfe3f7","#4f7ec4","#e9f1fb","#56737f","#2f5138"],desert:["#f6c58a","#c96a57","#b0533a","#c98a4b","#8d4526"],
+  farm:["#cfe6f2","#6f9fd0","#7f9a66","#8fa243","#c7a44e"],winter:["#dbe4ee","#8fa5bf","#b7c6d8","#e8eef5","#8c9db0"],ruins:["#c9b9a6","#7d7784","#5c5560","#6e5f4c","#3b332d"],somme:["#b9b6ae","#77787c","#5b544a","#6b5a43","#2f271d"],
+  ocean:["#f3a873","#565f9d","#31406c","#0f4a68","#8fc0d0"],straits:["#aed9f0","#4d8ccd","#3d6b45","#106077","#bfe6e6"],arctic:["#d7e8f4","#6f93b8","#f2f7fc","#1c4d6b","#ffffff"],
+  easy:["#f8cf98","#d98a62","#a34a30","#d49a5c","#f1d8a0"],medium:["#f1b37c","#a8627a","#7d3628","#b57546","#4f86a0"],hard:["#d9805c","#4b3f6b","#4a2030","#8a4a32","#e0b070"],ice:["#e2eef8","#86a6c8","#aebfd4","#eef3f8","#7893ad"],night:["#2a3566","#070b1d","#151a2e","#22253a","#e8ecff"]};
+  const k=id==="desert"&&battle!=="air"?"easy":id,[a,b,c,d,e]=P[k]||P.green;
+  const far={alpine:"M0 34L22 10 38 30 56 6 80 32 98 14 120 34V48H0Z",desert:"M0 32H10L14 16H34L38 32H58L62 22H76L80 32H94L98 12H112L116 32H120V48H0Z",ruins:"M0 34V24h8v-8h6v10h10V14h5l3 8 4-4v16h12V20h7v14h14V12h6v6h5v16h14V22h9v12h17V48H0Z",ocean:"M0 30H120V48H0Z",
+    arctic:"M0 32L14 18 24 32 46 26 58 10 72 32 96 22 110 32H120V48H0Z",coast:"M0 30C12 14 24 16 36 30S60 30 66 30H120V48H0Z",straits:"M0 30C8 12 26 12 34 30H74C84 8 108 12 120 30V48H0Z"}[k]||(["easy","medium","hard","night","ice"].includes(k)?"M0 30L8 12H26L32 30H50L60 26H76L84 6H104L112 28H120V48H0Z":"M0 30Q24 14 48 27T96 22T120 26V48H0Z");
+  const near=["ocean","straits","arctic","coast"].includes(k)?`<path d="M0 34H120V48H0Z" fill="${d}"/><path d="M8 38h18M40 43h26M70 37h14M90 44h22" stroke="${e}" stroke-width="1" opacity=".8"/>`+(k==="coast"?`<path d="M62 48Q84 34 120 37V48Z" fill="${e}"/>`:""):
+    ["easy","medium","hard","night","ice"].includes(k)?`<path d="M0 38Q40 32 120 40V48H0Z" fill="${d}"/><path d="M44 48C90 40 30 36 66 32" stroke="${e}" stroke-width="4" fill="none"/>`:`<path d="M0 38Q30 30 62 37T120 35V48H0Z" fill="${d}"/><path d="M0 44Q40 36 80 45T120 43V48H0Z" fill="${e}"/>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${b}"/><stop offset=".75" stop-color="${a}"/></linearGradient></defs><rect width="120" height="48" fill="url(#s)"/><circle cx="88" cy="14" r="5" fill="#fff" opacity=".75"/><path d="${far}" fill="${c}"/>${near}</svg>`)}')`}
+/* portraits drawn from the game's own 3D models: jets from above, tanks and ships from the side */
+function portrait(parts,top){const W=280,H_=108,T=[];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const[m,o=[0,0,0]]of parts){const v=m.v;for(let i=0;i<v.length;i+=30){const P=[0,10,20].map(k=>{const x=v[i+k]+o[0],y=v[i+k+1]+o[1],z=v[i+k+2]+o[2],X=-z,Y=top?x:-y;x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);return[X,Y,top?y:x]});
+    const nx=v[i+3],ny=v[i+4],nz=v[i+5];T.push({P,d:P[0][2]+P[1][2]+P[2][2],l:clamp(.62+.5*(top?ny*.7-nz*.25+nx*.3:ny*.6+nx*.4),.35,1.25),c:[v[i+6],v[i+7],v[i+8]],glow:v[i+9]===2})}}
+  const c=document.createElement("canvas");c.width=W;c.height=H_;const g=c.getContext("2d"),k=Math.min((W-6)/(x1-x0),(H_-6)/(y1-y0)),ox=W/2-(x0+x1)/2*k,oy=H_/2-(y0+y1)/2*k;T.sort((a,b)=>a.d-b.d);
+  for(const t of T){const col=t.c.map(v=>Math.round(255*Math.min(1,Math.pow(Math.max(v,0),.62)*(t.glow?1:t.l))));g.fillStyle=g.strokeStyle=`rgb(${col})`;g.lineWidth=.7;g.beginPath();t.P.forEach((p,i)=>g[i?"lineTo":"moveTo"](p[0]*k+ox,p[1]*k+oy));g.closePath();g.fill();g.stroke()}
+  for(const[m]of parts)gl.deleteBuffer(m.b);return`url(${c.toDataURL()})`}
+function addThumb(btn,bg){let i=btn.querySelector("i.thumb");if(!i){i=document.createElement("i");i.className="thumb";btn.prepend(i)}i.style.backgroundImage=bg}
+/* one portrait per tick so the page never stalls */
+function paintPortraits(){const jobs=[];const job=(box,id,make)=>jobs.push(()=>{const b=$(box).querySelector(`[data-id="${id}"]`);if(!b)return;Mesh.keep=true;let out;try{out=make()}finally{Mesh.keep=false}addThumb(b,out)});
+  for(const id in AIR)job("hangar",id,()=>portrait([[airframe(id,false)]],true));
+  for(const id in TANKS)job("garage",id,()=>{const T=TANKS[id],m=tankMesh(id),rp=[0,T.ring[0],T.ring[1]];return portrait([[m.hull],[m.turret,rp],[m.gun,add(rp,[0,T.pivot[0],T.pivot[1]])]],false)});
+  for(const id in FLEET)job("fleet",id,()=>{const C=FLEET[id],w=warshipMesh(id,0),parts=[[w.hull]];for(const k of C.mounts)parts.push([{v:w.turret.v||[],b:null},[0,k[1],-k[0]]]);return portrait(parts,false)});
+  const gun={garand:()=>[rifleMesh(),boltMesh(),clipMesh()],m4:()=>m4Model(),ak:()=>akModel(),tommy:()=>tommyModel(),kar:()=>karModel()};
+  for(const id in GUNS)job("armory",id,()=>{const g=gun[id](),all=Array.isArray(g)?g:Object.values(g).filter(m=>m&&m.v);return portrait((id==="garand"?all.slice(0,1):all).map(m=>[m]),false)});
+  job("ride","humvee",()=>{const h=humveeMesh(PAINTS[0]),w=h.wheel,p=[[h.body]];for(const z of[-1.6,1.55])p.push([{v:w.v,b:null},[1.2,.58,z]]);p.push([w,[-1.2,.58,0]]);p.pop();return portrait(p,false)});
+  job("ride","tank",()=>{const T=TANKS.tiger1,m=tankMesh("tiger1"),rp=[0,T.ring[0],T.ring[1]];return portrait([[m.hull],[m.turret,rp],[m.gun,add(rp,[0,T.pivot[0],T.pivot[1]])]],false)});
+  const next=()=>{const j=jobs.shift();if(!j)return;try{j()}catch(e){console.warn("portrait",e)}setTimeout(next,30)};setTimeout(next,200)}
+const MACH={su57:2,su35:2.25,mig31:2.83,f22:2.25,f35:1.6,sr72:10,j20:2,f14:2.34,f16:2,a10:.75};
+function statsFor(){if(battle==="air"){const A=AIR[craft];return{name:A.name+" "+A.tag,bars:[["Speed",Math.min(1,.12+MACH[craft]/3.2)],["Agility",clamp((A.roll/4+A.gMax/9+A.aMax/.5)/3,0,1)-.04],["Missiles",(A.am[0]+A.am[1])/8]]}}
+  if(battle==="tank"){const T=TANKS[myTank];return{name:T.name,bars:[["Firepower",T.dmg/1.3],["Armour",T.arm/1.45],["Speed",T.spd/1.3]]}}
+  if(battle==="ship"){const C=FLEET[myShip];return{name:C.name,bars:[["Firepower",C.gun*C.dmg/1.55],["Armour",C.arm/1.35],["Speed",C.spd/1.42]]}}
+  if(battle==="trench"){const G_=GUNS[myGun];return{name:G_.name,bars:[["Damage",G_.dmg[0]/220],["Fire rate",clamp(.1/G_.cd,.08,1)],["Magazine",G_.mag/30]]}}
+  const t=myRide==="tank";return{name:t?"Tank":"Humvee",bars:[["Speed",t?.6:.9],["Weight",t?.95:.45],["Grip",t?.85:.6]]}}
+function syncMenu(){const hangar=$("menu").classList.contains("hangar"),st=statsFor();
+  $("pickTitle").textContent={air:"Aircraft",tank:"Tank",ship:"Warship",trench:"Weapon",race:"Vehicle"}[battle];$("mapTitle").textContent=battle==="race"?"Course":"Battlefield";
+  for(const id of CHIPS)for(const b of $("c-"+id).children)b.setAttribute("aria-pressed",b.dataset.v===$(id).value);
+  $("skillName").textContent=$("skill").selectedOptions[0].textContent;
+  for(const box of["maps","track"])for(const b of $(box).children)if(b.dataset.art!==battle){b.dataset.art=battle;addThumb(b,postcard(b.dataset.id))}
+  $("vname").textContent=hangar?st.name:"Paused";
+  if(hangar&&battle==="air")$("msg").textContent=AIR[craft].info+".";
+  $("stats").replaceChildren(...st.bars.map(([n,v])=>{const d=document.createElement("div");d.textContent=n;const u=document.createElement("u"),i=document.createElement("i");i.style.width=Math.round(clamp(v,.06,1)*100)+"%";u.appendChild(i);d.appendChild(u);return d}))}
+for(const id of["wx","tod"])$(id).addEventListener("change",syncMenu);
+$("howto").onclick=()=>{$("keysBox").hidden=false;$("keysClose").focus()};$("keysClose").onclick=()=>{$("keysBox").hidden=true};
+$("quit").onclick=()=>{if(locked())document.exitPointerLock();preview()};
 /* ---------- loop ---------- */
 let last=performance.now();
 function frame(now){const dt=Math.min((now-last)/1000,.1);last=now;
@@ -3146,8 +3252,10 @@ picker("fleet",Object.entries(FLEET).map(([id,c])=>[id,c.name,c.tag]),id=>myShip
 picker("ride",[["humvee","Humvee","Fast, slides"],["tank","Tank","Heavy, shoves"]],id=>myRide=id);
 picker("track",Object.entries(TRACKS).map(([id,t])=>[id,t.name,t.tag]),id=>myTrack=id);
 for(const b of $("feel").children)b.onclick=()=>{arcade=b.dataset.id==="arcade";try{localStorage.setItem("felon-feel",b.dataset.id)}catch(e){}showMode()};
+$("spawn").onchange=()=>{try{localStorage.setItem("felon-spawn",$("spawn").value)}catch(e){}};
+try{const v=localStorage.getItem("felon-spawn");if(v&&[...$("spawn").options].some(o=>o.value===v))$("spawn").value=v}catch(e){}
 $("foe").onchange=()=>{if(MESH)preview()};$("paint").onchange=()=>{paint=$("paint").value};
-if(gl){buildWorld();preview();$("go").disabled=true;measureHz(()=>{$("go").disabled=false;startGraphics();last=performance.now();requestAnimationFrame(frame)})}
+if(gl){buildWorld();preview();$("go").disabled=true;measureHz(()=>{$("go").disabled=false;startGraphics();last=performance.now();requestAnimationFrame(frame);paintPortraits()})}
 </script>
 
 </body></html>
